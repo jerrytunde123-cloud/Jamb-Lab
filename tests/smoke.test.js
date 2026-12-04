@@ -102,6 +102,20 @@ describe('app smoke', function() {
     });
   });
 
+  it('places the sponsor banner after answer review and before returning home', function() {
+    const sponsor = document.querySelector('#resultScreen .sponsor-banner');
+    expect(sponsor).not.toBeNull();
+    expect(sponsor.previousElementSibling.id).toBe('showMoreQuestions');
+    expect(sponsor.nextElementSibling.id).toBe('restartBtn');
+
+    const link = sponsor.querySelector('a');
+    expect(link.href).toBe('https://jambmax.com/');
+    expect(link.target).toBe('_blank');
+    expect(link.rel).toContain('sponsored');
+    expect(link.rel).toContain('noopener');
+    expect(link.rel).toContain('noreferrer');
+  });
+
   it('renders subjects from the question bank', function() {
     const items = document.querySelectorAll('.subject-item');
     expect(items.length).toBe(2);

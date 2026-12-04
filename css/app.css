@@ -180,6 +180,15 @@ sub { bottom: -0.25em; }
 .result-screen .score-circle .lbl { font-size: 0.8rem; opacity: 0.9; margin-top: 4px; }
 .result-screen h2 { color: #0b2b40; margin-bottom: 0.5rem; }
 .result-screen p { color: #3f637a; margin-bottom: 1.2rem; }
+.sponsor-banner { max-width: 440px; margin: 0 auto 16px; text-align: left; }
+.sponsor-banner-link { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid #dee8f0; border-radius: 12px; background: white; color: #1d3b4f; text-decoration: none; transition: border-color 0.18s ease, transform 0.18s ease; }
+.sponsor-banner-link:hover { border-color: #1a5f7a; transform: translateY(-1px); }
+.sponsor-banner-link:focus-visible { outline: 2px solid #1a5f7a; outline-offset: 2px; }
+.sponsor-text { flex: 1; min-width: 0; }
+.sponsor-copy, .sponsor-sub { display: block; line-height: 1.35; }
+.sponsor-copy { font-size: 13px; }
+.sponsor-sub { margin-top: 2px; font-size: 11px; color: #6f8b9c; }
+.sponsor-arrow { flex: 0 0 auto; color: #1a5f7a; font-size: 14px; }
 .result-stats { display: flex; justify-content: center; gap: 1.5rem; margin: 1rem 0; flex-wrap: wrap; }
 .stat-box { min-width: 72px; }
 .stat-num { font-size: 1.25rem; font-weight: 700; color: #0b2b40; }
