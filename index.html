@@ -108,8 +108,13 @@
       <p class="text-small" style="margin: 6px 0 0; text-align: center;">Each share = +10 pts · Resets every day</p>
     </div>
 
-    <div class="card bonus-channels">
-      <div class="card-title"><i class="fas fa-gift" style="color: #0284c7;"></i> More channels · earn bonus points</div>
+    <div class="card bonus-channels collapsible-card" data-collapsible>
+      <button class="card-title card-toggle" type="button" aria-expanded="false" aria-controls="bonusChannelsBody">
+        <i class="fas fa-gift" style="color: #0284c7;"></i>
+        <span class="card-toggle-label">More channels · earn bonus points</span>
+        <i class="fas fa-chevron-down card-toggle-chevron" aria-hidden="true"></i>
+      </button>
+      <div class="card-body" id="bonusChannelsBody">
       <p class="text-small" style="margin-bottom: 10px;"><strong>Join AND share</strong> these channels to your friends — invite them so everyone can participate and earn together. Points rewarded once.</p>
       <div class="bonus-grid" id="bonusChannelsGrid">
         <a href="https://t.me/jambvip" target="_blank" rel="noopener noreferrer" class="btn-whatsapp btn-telegram bonus-channel-item" id="tgChannelBtn"><i class="fab fa-telegram"></i> Join JAMB Telegram (+15 pts)</a>
@@ -133,11 +138,17 @@
       <p class="text-small" style="margin-top: 12px; text-align: center; background: #fef3c7; padding: 0.5rem; border-radius: 30px;">
         <i class="fas fa-share-alt" style="color: #f59e0b;"></i> <strong>Remember:</strong> Join and share these channels with friends!
       </p>
+      </div>
     </div>
 
     <!-- BUY POINTS -->
-    <div class="buy-card">
-      <div class="card-title"><i class="fas fa-shopping-cart"></i> Buy Points · <span style="color:#059669;">+10% bonus on every purchase</span></div>
+    <div class="buy-card collapsible-card" data-collapsible>
+      <button class="card-title card-toggle" type="button" aria-expanded="false" aria-controls="buyPointsBody">
+        <i class="fas fa-shopping-cart"></i>
+        <span class="card-toggle-label">Buy Points · <span style="color:#059669;">+10% bonus on every purchase</span></span>
+        <i class="fas fa-chevron-down card-toggle-chevron" aria-hidden="true"></i>
+      </button>
+      <div class="card-body" id="buyPointsBody">
 
       <div class="uid-box">
         <div>
@@ -192,11 +203,17 @@
           <a href="https://t.me/kingjay225" target="_blank" rel="noopener noreferrer" class="tg"><i class="fab fa-telegram"></i> Telegram us</a>
         </div>
       </div>
+      </div>
     </div>
 
     <!-- SEND POINTS -->
-    <div class="send-card">
-      <div class="card-title"><i class="fas fa-paper-plane" style="color: #7c3aed;"></i> Send Points to a Friend</div>
+    <div class="send-card collapsible-card" data-collapsible>
+      <button class="card-title card-toggle" type="button" aria-expanded="false" aria-controls="sendPointsBody">
+        <i class="fas fa-paper-plane" style="color: #7c3aed;"></i>
+        <span class="card-toggle-label">Send Points to a Friend</span>
+        <i class="fas fa-chevron-down card-toggle-chevron" aria-hidden="true"></i>
+      </button>
+      <div class="card-body" id="sendPointsBody">
       <p class="text-small" style="margin-bottom: 8px;">Share your accumulated or purchased points with a classmate. Points are deducted from your balance and they get a claim code.</p>
 
       <div class="send-row">
@@ -222,12 +239,20 @@
           <button class="btn-claim" id="claimBtn" type="button"><i class="fas fa-check"></i> Claim</button>
         </div>
       </div>
+      </div>
     </div>
 
     <!-- SELL POINTS (coming soon) -->
-    <div class="sell-card">
-      <div class="card-title"><i class="fas fa-hand-holding-usd"></i> Sell Points for Cash <span style="font-size:0.7rem;background:#9ca3af;color:white;padding:2px 8px;border-radius:20px;margin-left:auto;">Coming soon</span></div>
+    <div class="sell-card collapsible-card" data-collapsible>
+      <button class="card-title card-toggle" type="button" aria-expanded="false" aria-controls="sellPointsBody">
+        <i class="fas fa-hand-holding-usd"></i>
+        <span class="card-toggle-label">Sell Points for Cash</span>
+        <span style="font-size:0.7rem;background:#9ca3af;color:white;padding:2px 8px;border-radius:20px;">Coming soon</span>
+        <i class="fas fa-chevron-down card-toggle-chevron" aria-hidden="true"></i>
+      </button>
+      <div class="card-body" id="sellPointsBody">
       <p class="text-small">Sell your points back for cash. This feature is not yet available — it will be enabled in a future update.</p>
+      </div>
     </div>
 
     <div class="contact-card">

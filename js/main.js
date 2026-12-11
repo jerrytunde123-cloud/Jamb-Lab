@@ -9,6 +9,7 @@ import JAMB_REFERRALS from './referrals.js';
 import JAMB_UNLOCK from './unlock.js';
 import JAMB_QUESTIONS from './questions.js';
 import JAMB_PURCHASE from './purchase.js';
+import JAMB_COLLAPSE from './collapse.js';
 
 const JAMB_APP = (function() {
   'use strict';
@@ -45,6 +46,7 @@ const JAMB_APP = (function() {
     points.dailyTopUp();
     questionsModule.loadQuestionBank();
     setupEventListeners();
+    JAMB_COLLAPSE.setupCollapsibleCards();
     purchase.setupBuyPointsUI();
     purchase.setupSendPointsUI();
   }

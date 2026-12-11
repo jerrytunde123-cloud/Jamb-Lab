@@ -61,6 +61,39 @@ body { background: #f4f7fb; min-height: 100vh; display: flex; justify-content: c
 .card { background: #ffffff; border-radius: 1.5rem; padding: 1.2rem 1rem; box-shadow: 0 4px 12px rgba(0, 20, 30, 0.05); margin: 1rem 0; border: 1px solid #eef3f8; }
 .card-title { font-weight: 600; color: #1d3b4f; font-size: 1rem; display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 .card-title i { color: #2a7f9f; width: 1.5rem; }
+
+/* ============ COLLAPSIBLE FEATURE CARDS ============ */
+/* Feature cards start collapsed and only show their heading; clicking the
+   heading reveals the full content. This keeps the homepage short so users
+   do not have to scroll a long way to discover each feature. */
+.collapsible-card { scroll-margin-top: 12px; }
+.collapsible-card .card-toggle {
+  width: 100%;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin-bottom: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.collapsible-card .card-toggle:focus-visible {
+  outline: 2px solid #1a5f7a;
+  outline-offset: 4px;
+  border-radius: 10px;
+}
+.card-toggle-label { flex: 1; min-width: 0; }
+.card-toggle-chevron {
+  width: auto !important;
+  margin-left: 4px;
+  color: #64748b !important;
+  font-size: 0.85rem;
+  transition: transform 0.2s ease;
+}
+.collapsible-card.is-open .card-toggle-chevron { transform: rotate(180deg); }
+.collapsible-card .card-body { display: none; }
+.collapsible-card.is-open .card-body { display: block; padding-top: 12px; }
 .unlock-box { background: #f0f7fe; border-radius: 1.2rem; padding: 1.2rem 1rem; text-align: center; border: 1px dashed #3f8db0; margin: 0.5rem 0 1.2rem; }
 .unlock-box p { font-size: 0.9rem; color: #1d4b62; margin-bottom: 12px; font-weight: 500; }
 .btn-whatsapp { background: #25D366; border: none; color: white; font-weight: 600; padding: 0.9rem 1.5rem; border-radius: 60px; font-size: 1rem; display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; max-width: 320px; transition: all 0.15s; box-shadow: 0 6px 14px rgba(37, 211, 102, 0.25); cursor: pointer; text-decoration: none; }
