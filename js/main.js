@@ -76,11 +76,26 @@ const JAMB_APP = (function() {
   }
 
   function onStartQuiz() {
-    if (state.isUnlocked()) {
-      questionsModule.tryStartQuiz();
-    } else {
+    if (!state.isUnlocked()) {
       unlock.showUnlockModal();
+      return;
     }
+
+    // Hidden Telegram step: the first Start tap opens the channel and the
+    // quiz starts when the user returns. A second tap starts immediately.
+    handleContinue();
+  }
+
+  // Start the quiz once the hidden Telegram step has been satisfied.
+  function startQuiz() {
+    if (questionsModule.tryStartQuiz()) {
+      unlock.hideUnlockModal();
+    }
+  }
+
+  function handleContinue() {
+    if (unlock.continueToTelegram()) return;
+    startQuiz();
   }
 
   function setupTelegramBonus() {
@@ -161,10 +176,16 @@ const JAMB_APP = (function() {
           utils.showToast('Join both channels first', 'red');
           return;
         }
-        unlock.hideUnlockModal();
-        questionsModule.tryStartQuiz();
+
+        // First tap opens the hidden Telegram channel; coming back starts
+        // the quiz. Tapping again starts immediately if the return was not
+        // detected (or the Telegram tab was closed).
+        handleContinue();
       });
     }
+
+    // Returning from the Telegram channel continues straight into the quiz.
+    unlock.setupContinueGate(startQuiz);
 
     const overlay = utils.$('unlockModal');
     if (overlay) {

@@ -83,6 +83,22 @@ function answerCurrent() {
   document.querySelectorAll('#optionsContainer .option')[q.correct].click();
 }
 
+// Simulate leaving the gate for a channel page and coming back. The gate
+// marks a channel only on this return, never on a blind timer.
+function visitChannelAndReturn() {
+  Object.defineProperty(document, 'visibilityState', {
+    configurable: true,
+    get: function() { return 'hidden'; }
+  });
+  document.dispatchEvent(new Event('visibilitychange'));
+  vi.advanceTimersByTime(1000);
+  Object.defineProperty(document, 'visibilityState', {
+    configurable: true,
+    get: function() { return 'visible'; }
+  });
+  document.dispatchEvent(new Event('visibilitychange'));
+}
+
 describe('app smoke', function() {
   beforeAll(function() {
     vi.stubEnv('VITE_UTMELAB_API_KEY', 'sk_test');
@@ -153,13 +169,23 @@ describe('app smoke', function() {
     expect(document.getElementById('modalProceedBtn').disabled).toBe(true);
   });
 
-  it('unlocks after both channels are joined without giving free exam points', async function() {
-    // Channel buttons deep-link to WhatsApp and confirm the join after a
-    // 2.5s grace period (unlock.js). Fake timers fast-forward that delay.
+  it('marks each gate channel joined only after the user returns, then unlocks', async function() {
+    // Channel taps open WhatsApp; the channel is marked when the user comes
+    // back to the gate (visibilitychange), never on a blind timer.
     vi.useFakeTimers();
+
     document.getElementById('modalChannel1Btn').click();
+    await vi.advanceTimersByTimeAsync(1500);
+    // Tapping alone must not join the channel or award points.
+    expect(JAMB_STATE.isUnlocked()).toBe(false);
+    expect(JAMB_POINTS.getPoints()).toBe(0);
+
+    visitChannelAndReturn();
+    expect(document.getElementById('modalUnlockProgress').textContent).toContain('1 / 2');
+    expect(document.getElementById('modalProceedBtn').disabled).toBe(true);
+
     document.getElementById('modalChannel2Btn').click();
-    await vi.advanceTimersByTimeAsync(3000);
+    visitChannelAndReturn();
     expect(JAMB_STATE.isUnlocked()).toBe(true);
     expect(document.getElementById('modalProceedBtn').disabled).toBe(false);
     // Unlock awards the designed bonuses: +5 first-time both-channels
@@ -173,9 +199,18 @@ describe('app smoke', function() {
     expect(JAMB_POINTS.getPoints()).toBe(20);
 
     const pointsBefore = JAMB_POINTS.getPoints();
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue({});
     document.getElementById('modalProceedBtn').click();
 
+    // The first Continue tap opens the hidden Telegram channel; the quiz
+    // starts only when the user comes back from it.
     const quizScreen = document.getElementById('quizScreen');
+    expect(quizScreen.style.display).not.toBe('block');
+    expect(openSpy).toHaveBeenCalledWith('https://t.me/freewassceditto', '_blank');
+
+    visitChannelAndReturn();
+    openSpy.mockRestore();
+
     expect(quizScreen.style.display).toBe('block');
     expect(document.getElementById('mainScreen').style.display).toBe('none');
     // Points are used up (5 points deducted for 1 subject)

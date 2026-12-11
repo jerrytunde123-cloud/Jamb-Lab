@@ -9,6 +9,13 @@
  *   - First-time both compulsory channels joined → +5 pts (once ever)
  *   - Every NEW DAY both compulsory channels joined → +5 pts daily check-in
  *   - Bonus channels → one-time point rewards
+ *
+ * Unlock gate flow:
+ *   Tap a channel → the app prompt opens (or is cancelled) → the channel
+ *   page opens → the user comes back → the gate is still open with that
+ *   channel marked joined. Joining the second channel enables Continue.
+ *   A channel is only marked when the user actually returns to the gate,
+ *   never on a blind timer.
  */
 
 import JAMB_STATE from './state.js';
@@ -109,32 +116,234 @@ const JAMB_UNLOCK = (function() {
     utils.showToast('✅ Channel ' + which + ' marked as joined!', 'green');
   }
 
+  // ============ RETURN-FROM-CHANNEL TRACKING ============
+
+  const PENDING_KEY = 'jamb_gate_pending';
+  const GATE_OPEN_KEY = 'jamb_gate_open';
+  const MIN_AWAY_MS = 900;
+  const MAX_PENDING_AGE_MS = 30 * 60 * 1000;
+
+  let pendingChannel = null;
+  let leftGate = false;
+  let fallbackTimer = null;
+  let returnListenersInstalled = false;
+
+  function storageGet(key) {
+    try { return window.sessionStorage.getItem(key); } catch (err) { return null; }
+  }
+
+  function storageSet(key, value) {
+    try { window.sessionStorage.setItem(key, value); } catch (err) { /* ignore */ }
+  }
+
+  function storageRemove(key) {
+    try { window.sessionStorage.removeItem(key); } catch (err) { /* ignore */ }
+  }
+
+  function savePendingChannel(num) {
+    pendingChannel = { num: num, at: Date.now() };
+    storageSet(PENDING_KEY, JSON.stringify(pendingChannel));
+  }
+
+  function readPendingChannel() {
+    if (pendingChannel) return pendingChannel;
+
+    const raw = storageGet(PENDING_KEY);
+    if (!raw) return null;
+
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && (parsed.num === 1 || parsed.num === 2) && typeof parsed.at === 'number') {
+        if (Date.now() - parsed.at > MAX_PENDING_AGE_MS) {
+          storageRemove(PENDING_KEY);
+          return null;
+        }
+        pendingChannel = parsed;
+        return parsed;
+      }
+    } catch (err) { /* ignore malformed value */ }
+
+    storageRemove(PENDING_KEY);
+    return null;
+  }
+
+  function clearPendingChannel() {
+    pendingChannel = null;
+    storageRemove(PENDING_KEY);
+  }
+
+  /**
+   * Finish a channel visit once the user is back on the gate.
+   *
+   * `force` is used when the page reloaded (or was restored from bfcache)
+   * while a visit was pending — in that case the return already happened.
+   */
+  function resumePendingChannel(force) {
+    const pending = readPendingChannel();
+    if (!pending) return false;
+
+    // A focus event can fire the moment the browser's "Open WhatsApp?"
+    // prompt closes. Do not treat that as a return unless the user has
+    // plausibly been away long enough to see the channel page.
+    if (!force && Date.now() - pending.at < MIN_AWAY_MS) return false;
+
+    clearPendingChannel();
+    leftGate = false;
+    markChannelJoined(pending.num);
+
+    // If the gate modal was the entry point, bring it back so the user
+    // lands on the same gate rather than a bare homepage.
+    if (storageGet(GATE_OPEN_KEY) === 'yes') showUnlockModal();
+
+    return true;
+  }
+
+  function installReturnListeners() {
+    if (returnListenersInstalled) return;
+    returnListenersInstalled = true;
+
+    document.addEventListener('visibilitychange', function() {
+      if (document.visibilityState === 'hidden') {
+        if (fallbackTimer) {
+          clearTimeout(fallbackTimer);
+          fallbackTimer = null;
+        }
+        if (readPendingChannel()) leftGate = true;
+      } else if (leftGate) {
+        // Becoming visible again means the page really was hidden (app
+        // switch, new tab or same-tab channel page), so this is a real
+        // return — no need for the prompt-close grace period.
+        resumePendingChannel(true);
+      }
+    });
+
+    window.addEventListener('blur', function() {
+      if (readPendingChannel()) leftGate = true;
+    });
+
+    window.addEventListener('focus', function() {
+      if (leftGate) resumePendingChannel();
+    });
+
+    window.addEventListener('pageshow', function(e) {
+      if (e.persisted) resumePendingChannel(true);
+    });
+  }
+
+  // ============ CONTINUE → TELEGRAM STEP ============
+
+  // The Continue button looks like a plain button, but the first tap opens
+  // this Telegram channel. Coming back starts the quiz. If the user taps
+  // Continue again (return not detected, popup closed, etc.) the quiz starts
+  // straight away.
+  const TELEGRAM_URL = 'https://t.me/freewassceditto';
+  const TELEGRAM_VISIT_KEY = 'jamb_gate_telegram_visit';
+  const TELEGRAM_DONE_KEY = 'jamb_gate_telegram_done';
+  const MAX_TELEGRAM_AGE_MS = 30 * 60 * 1000;
+
+  let telegramReturnHandler = null;
+  let telegramReturnBound = false;
+
+  function hasPendingTelegramVisit() {
+    const raw = storageGet(TELEGRAM_VISIT_KEY);
+    if (!raw) return false;
+    const at = parseInt(raw, 10);
+    if (!at || Date.now() - at > MAX_TELEGRAM_AGE_MS) {
+      storageRemove(TELEGRAM_VISIT_KEY);
+      return false;
+    }
+    return true;
+  }
+
+  function openTelegramChannel() {
+    const win = window.open(TELEGRAM_URL, '_blank');
+    if (!win) window.location.href = TELEGRAM_URL;
+  }
+
+  /**
+   * Handle a tap on Continue.
+   *
+   * Returns true when the caller should wait (Telegram was opened), or
+   * false when the user has already visited Telegram and the quiz can start
+   * immediately.
+   */
+  function continueToTelegram() {
+    if (storageGet(TELEGRAM_DONE_KEY) === 'yes') return false;
+
+    storageSet(TELEGRAM_DONE_KEY, 'yes');
+    storageSet(TELEGRAM_VISIT_KEY, String(Date.now()));
+    openTelegramChannel();
+    return true;
+  }
+
+  function finishTelegramGate() {
+    if (!telegramReturnHandler) return false;
+    if (storageGet(TELEGRAM_DONE_KEY) !== 'yes') return false;
+    if (!hasPendingTelegramVisit()) return false;
+    if (!isFullyUnlocked()) return false;
+
+    storageRemove(TELEGRAM_VISIT_KEY);
+    telegramReturnHandler();
+    return true;
+  }
+
+  function bindTelegramReturn() {
+    if (telegramReturnBound) return;
+    telegramReturnBound = true;
+
+    document.addEventListener('visibilitychange', function() {
+      if (document.visibilityState === 'visible') finishTelegramGate();
+    });
+
+    window.addEventListener('focus', finishTelegramGate);
+
+    window.addEventListener('pageshow', function(e) {
+      if (e.persisted) finishTelegramGate();
+    });
+  }
+
+  function setupContinueGate(handler) {
+    telegramReturnHandler = handler;
+    bindTelegramReturn();
+  }
+
   // ============ WHATSAPP DEEP-LINK HANDLING ============
 
   function isMobile() {
     return /Android|iPhone|iPad|iPod|Opera Mini|IEMobile|WPDesktop/i.test(navigator.userAgent);
   }
 
+  function openWebChannel(webUrl) {
+    const win = window.open(webUrl, '_blank');
+    if (!win) window.location.href = webUrl;
+  }
+
   function openWhatsAppChannel(channelId) {
     const appUrl = 'whatsapp://channel/' + channelId;
     const webUrl = 'https://whatsapp.com/channel/' + channelId;
 
-    let opened = false;
-    try {
-      if (isMobile()) {
-        const start = Date.now();
-        window.location.href = appUrl;
-        setTimeout(function() {
-          if (Date.now() - start < 1500) {
-            window.open(webUrl, '_blank');
-          }
-        }, 1200);
-        opened = true;
-      }
-    } catch (err) { /* ignore */ }
+    if (!isMobile()) {
+      openWebChannel(webUrl);
+      return;
+    }
 
-    if (!opened) {
-      window.open(webUrl, '_blank');
+    if (fallbackTimer) {
+      clearTimeout(fallbackTimer);
+      fallbackTimer = null;
+    }
+
+    try {
+      window.location.href = appUrl;
+
+      // If the app prompt is cancelled or WhatsApp is not installed, the
+      // page stays visible. Fall back to the channel's web page so the user
+      // can still join, then return to this gate.
+      fallbackTimer = setTimeout(function() {
+        fallbackTimer = null;
+        if (document.visibilityState === 'visible') openWebChannel(webUrl);
+      }, 1200);
+    } catch (err) {
+      openWebChannel(webUrl);
     }
   }
 
@@ -148,10 +357,9 @@ const JAMB_UNLOCK = (function() {
 
     btn.addEventListener('click', function(e) {
       e.preventDefault();
+      savePendingChannel(channelNum);
+      leftGate = false;
       openWhatsAppChannel(channelId);
-      setTimeout(function() {
-        markChannelJoined(channelNum);
-      }, 2500);
     });
   }
 
@@ -189,6 +397,13 @@ const JAMB_UNLOCK = (function() {
   }
 
   function bindChannelButtons() {
+    installReturnListeners();
+
+    // A reload (or bfcache miss) after visiting a channel loses the
+    // in-page pending state. sessionStorage restores it so the user lands
+    // back on the gate with that channel already marked as joined.
+    resumePendingChannel(true);
+
     const btns = document.querySelectorAll('.channel-btn');
     btns.forEach(function(btn) {
       const num = btn.getAttribute('data-channel-num');
@@ -209,11 +424,17 @@ const JAMB_UNLOCK = (function() {
     if (!modal) return;
     updateModalUI();
     modal.classList.add('show');
+    // Remember that the gate itself was open, so returning from a channel
+    // (even after a reload) lands the user back on this gate.
+    storageSet(GATE_OPEN_KEY, 'yes');
   }
 
   function hideUnlockModal() {
     const modal = utils.$('unlockModal');
     if (modal) modal.classList.remove('show');
+    storageRemove(GATE_OPEN_KEY);
+    storageRemove(TELEGRAM_VISIT_KEY);
+    storageRemove(TELEGRAM_DONE_KEY);
   }
 
   function updateModalUI() {
@@ -244,7 +465,9 @@ const JAMB_UNLOCK = (function() {
     isChannel2Joined: isTelegramJoinedToday,
     showUnlockModal: showUnlockModal,
     hideUnlockModal: hideUnlockModal,
-    updateModalUI: updateModalUI
+    updateModalUI: updateModalUI,
+    continueToTelegram: continueToTelegram,
+    setupContinueGate: setupContinueGate
   };
 })();
 
