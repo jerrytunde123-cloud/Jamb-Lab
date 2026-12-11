@@ -29,7 +29,7 @@ describe('JAMB_STATE - Application State', function() {
       const config = JAMB_STATE.getConfig();
       expect(config.POINTS).toBeDefined();
       expect(config.POINTS.QUIZ_COST).toBe(5);
-      expect(config.POINTS.UNLOCK_BONUS).toBe(15);
+      expect(config.POINTS.UNLOCK_BONUS).toBe(5);
     });
 
     it('should have QUIZ configuration', function() {

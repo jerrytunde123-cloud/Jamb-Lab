@@ -41,7 +41,6 @@ const JAMB_APP = (function() {
     points.updateUI();
     unlock.checkUnlock();
     unlock.bindChannelButtons();
-    unlock.setupShowMoreChannels();
     questionsModule.updateSubjectUI();
     points.dailyTopUp();
     questionsModule.loadQuestionBank();

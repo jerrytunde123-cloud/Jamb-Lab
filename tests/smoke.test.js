@@ -102,14 +102,16 @@ describe('app smoke', function() {
     });
   });
 
-  it('places the sponsor banner after answer review and before returning home', function() {
+  it('shows the Jambmax.com promo beside the quiz score, before answer review', function() {
     const sponsor = document.querySelector('#resultScreen .sponsor-banner');
     expect(sponsor).not.toBeNull();
-    expect(sponsor.previousElementSibling.id).toBe('showMoreQuestions');
-    expect(sponsor.nextElementSibling.id).toBe('restartBtn');
+    // Sits directly under the score stats and points note, so it is seen
+    // with the result rather than after the long answer review list.
+    expect(sponsor.nextElementSibling.id).toBe('reviewAccordion');
 
     const link = sponsor.querySelector('a');
     expect(link.href).toBe('https://jambmax.com/');
+    expect(link.textContent).toContain('Jambmax.com');
     expect(link.target).toBe('_blank');
     expect(link.rel).toContain('sponsored');
     expect(link.rel).toContain('noopener');
@@ -160,15 +162,15 @@ describe('app smoke', function() {
     await vi.advanceTimersByTimeAsync(3000);
     expect(JAMB_STATE.isUnlocked()).toBe(true);
     expect(document.getElementById('modalProceedBtn').disabled).toBe(false);
-    // Unlock awards the designed bonuses: +15 first-time both-channels
+    // Unlock awards the designed bonuses: +5 first-time both-channels
     // bonus and +5 daily check-in — but no exam points.
-    expect(JAMB_POINTS.getPoints()).toBe(20);
+    expect(JAMB_POINTS.getPoints()).toBe(10);
   });
 
   it('earns points from sharing to start the exam, and uses points upon starting', function() {
     // User shares to earn points
     document.getElementById('shareFriendsBtn').click();
-    expect(JAMB_POINTS.getPoints()).toBe(30);
+    expect(JAMB_POINTS.getPoints()).toBe(20);
 
     const pointsBefore = JAMB_POINTS.getPoints();
     document.getElementById('modalProceedBtn').click();
@@ -229,7 +231,7 @@ describe('app smoke', function() {
     expect(JAMB_STATE.getSelectedSubjectCount()).toBe(0);
     expect(document.getElementById('startQuizBtn').disabled).toBe(true);
     // Points remained used up, no auto top-up
-    expect(JAMB_POINTS.getPoints()).toBe(25);
+    expect(JAMB_POINTS.getPoints()).toBe(15);
   });
 
   it('shows an honest error when the catalog cannot load', async function() {

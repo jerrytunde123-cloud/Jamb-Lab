@@ -7,7 +7,7 @@ const JAMB_STATE = (function() {
 
   const CONFIG = {
     POINTS: {
-      UNLOCK_BONUS: 15,
+      UNLOCK_BONUS: 5,
       TG_CHANNEL_BONUS: 15,
       WAEC_CHANNEL_BONUS: 10,
       JAMB_TUTORIAL_BONUS: 10,

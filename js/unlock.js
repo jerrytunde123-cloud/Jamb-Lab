@@ -6,7 +6,7 @@
  *   2. Bonus channels (data-bonus-key="...") → one-time bonus points
  *
  * Rewards logic:
- *   - First-time both compulsory channels joined → +15 pts (once ever)
+ *   - First-time both compulsory channels joined → +5 pts (once ever)
  *   - Every NEW DAY both compulsory channels joined → +5 pts daily check-in
  *   - Bonus channels → one-time point rewards
  */
@@ -40,7 +40,7 @@ const JAMB_UNLOCK = (function() {
     return isWhatsAppJoinedToday() && isTelegramJoinedToday();
   }
 
-  // First-time reward: +15 pts once EVER
+  // First-time reward: +5 pts once EVER
   function awardUnlockBonusOnce() {
     if (localStorage.getItem('jamb_unlock_bonus_perm') === 'yes') return;
     localStorage.setItem('jamb_unlock_bonus_perm', 'yes');
@@ -202,27 +202,6 @@ const JAMB_UNLOCK = (function() {
     });
   }
 
-  // ============ SHOW MORE CHANNELS ============
-
-  let channelsExpanded = false;
-
-  function setupShowMoreChannels() {
-    const btn = utils.$('showMoreChannelsBtn');
-    if (!btn) return;
-
-    btn.addEventListener('click', function() {
-      channelsExpanded = !channelsExpanded;
-      const hidden = document.querySelectorAll('.hidden-channel');
-      hidden.forEach(function(el) {
-        if (channelsExpanded) el.classList.add('show');
-        else el.classList.remove('show');
-      });
-      btn.innerHTML = channelsExpanded
-        ? '<i class="fas fa-minus"></i> Show less channels'
-        : '<i class="fas fa-plus"></i> Show more channels';
-    });
-  }
-
   // ============ MODAL ============
 
   function showUnlockModal() {
@@ -261,7 +240,6 @@ const JAMB_UNLOCK = (function() {
     updateUnlockUI: updateUnlockUI,
     markChannelJoined: markChannelJoined,
     bindChannelButtons: bindChannelButtons,
-    setupShowMoreChannels: setupShowMoreChannels,
     isChannel1Joined: isWhatsAppJoinedToday,
     isChannel2Joined: isTelegramJoinedToday,
     showUnlockModal: showUnlockModal,
