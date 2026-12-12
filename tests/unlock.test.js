@@ -55,3 +55,33 @@ describe('unlock gate continue → Telegram', function() {
     openSpy.mockRestore();
   });
 });
+
+describe('unlock gate WhatsApp channel buttons', function() {
+  beforeEach(function() {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it('opens the official channel URL and remembers the pending channel', function() {
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue({});
+    const btn = document.createElement('a');
+    btn.className = 'channel-btn';
+    btn.setAttribute('data-channel-id', '0029VbCwT4KAojYzRNFvpT1h');
+    btn.setAttribute('data-channel-num', '1');
+    document.body.appendChild(btn);
+
+    JAMB_UNLOCK.bindChannelButtons();
+    btn.click();
+
+    // No custom `whatsapp://` scheme and no timed popup: the universal link
+    // is both the app opener and the web fallback.
+    expect(openSpy).toHaveBeenCalledWith(
+      'https://whatsapp.com/channel/0029VbCwT4KAojYzRNFvpT1h',
+      '_blank'
+    );
+    expect(sessionStorage.getItem('jamb_gate_pending')).toContain('"num":1');
+
+    btn.remove();
+    openSpy.mockRestore();
+  });
+});

@@ -125,7 +125,6 @@ const JAMB_UNLOCK = (function() {
 
   let pendingChannel = null;
   let leftGate = false;
-  let fallbackTimer = null;
   let returnListenersInstalled = false;
 
   function storageGet(key) {
@@ -204,10 +203,6 @@ const JAMB_UNLOCK = (function() {
 
     document.addEventListener('visibilitychange', function() {
       if (document.visibilityState === 'hidden') {
-        if (fallbackTimer) {
-          clearTimeout(fallbackTimer);
-          fallbackTimer = null;
-        }
         if (readPendingChannel()) leftGate = true;
       } else if (leftGate) {
         // Becoming visible again means the page really was hidden (app
@@ -309,42 +304,25 @@ const JAMB_UNLOCK = (function() {
 
   // ============ WHATSAPP DEEP-LINK HANDLING ============
 
-  function isMobile() {
-    return /Android|iPhone|iPad|iPod|Opera Mini|IEMobile|WPDesktop/i.test(navigator.userAgent);
-  }
-
   function openWebChannel(webUrl) {
     const win = window.open(webUrl, '_blank');
     if (!win) window.location.href = webUrl;
   }
 
   function openWhatsAppChannel(channelId) {
-    const appUrl = 'whatsapp://channel/' + channelId;
-    const webUrl = 'https://whatsapp.com/channel/' + channelId;
-
-    if (!isMobile()) {
-      openWebChannel(webUrl);
-      return;
-    }
-
-    if (fallbackTimer) {
-      clearTimeout(fallbackTimer);
-      fallbackTimer = null;
-    }
-
-    try {
-      window.location.href = appUrl;
-
-      // If the app prompt is cancelled or WhatsApp is not installed, the
-      // page stays visible. Fall back to the channel's web page so the user
-      // can still join, then return to this gate.
-      fallbackTimer = setTimeout(function() {
-        fallbackTimer = null;
-        if (document.visibilityState === 'visible') openWebChannel(webUrl);
-      }, 1200);
-    } catch (err) {
-      openWebChannel(webUrl);
-    }
+    // `https://whatsapp.com/channel/...` is WhatsApp's official universal
+    // link: the OS opens the installed app, and the same URL is the web
+    // fallback when the app is missing. Using one URL avoids the classic
+    // deep-link race — a custom `whatsapp://` attempt plus a timer can open
+    // both the app and a web tab when the app switch is slower than the
+    // timer, or do nothing when a popup blocker rejects the timed
+    // `window.open`.
+    //
+    // Opening it in a new tab keeps this gate alive. If the browser blocks
+    // the popup, openWebChannel falls back to same-tab navigation; the
+    // pending channel lives in sessionStorage, so the gate is restored and
+    // the channel is marked when the user comes back.
+    openWebChannel('https://whatsapp.com/channel/' + channelId);
   }
 
   function handleUnlockChannelClick(btn) {
