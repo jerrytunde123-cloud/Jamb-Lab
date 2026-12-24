@@ -403,6 +403,43 @@ const JAMB_QUESTIONS = (function() {
     renderSubjectGrid();
   }
 
+  // Resolve a shared-link value (?subject=) to a loaded subject key.
+  // Accepts the app key, the UTME Lab API slug, or the display name.
+  function findSubjectKey(raw) {
+    const value = String(raw == null ? '' : raw).trim().toLowerCase();
+    if (!value) return null;
+    const bank = state.getQuestionBank();
+    if (!bank) return null;
+    const keys = Object.keys(bank);
+
+    let match = keys.filter(function(key) { return key.toLowerCase() === value; })[0];
+    if (match) return match;
+
+    match = keys.filter(function(key) {
+      const slug = bank[key] && bank[key].apiSlug;
+      return String(slug || '').toLowerCase() === value;
+    })[0];
+    if (match) return match;
+
+    match = keys.filter(function(key) {
+      return getSubjectName(key).toLowerCase() === value;
+    })[0];
+    return match || null;
+  }
+
+  // Pre-select exactly one subject for a shared subject link and make sure
+  // it is visible and selected in the home grid.
+  function selectOnlySubject(key) {
+    const bank = state.getQuestionBank();
+    if (!bank || !bank[key]) return false;
+    state.clearSelectedSubjects();
+    state.addSelectedSubject(key);
+    state.setShowMoreSubjects(true);
+    renderSubjectGrid();
+    updateSubjectUI();
+    return true;
+  }
+
   function startQuiz(subjectKeys) {
     const questions = generateQuizQuestions(subjectKeys);
     if (questions.length === 0) {
@@ -855,6 +892,8 @@ const JAMB_QUESTIONS = (function() {
     renderSubjectGrid: renderSubjectGrid,
     toggleSubjectSelection: toggleSubjectSelection,
     toggleShowMoreSubjects: toggleShowMoreSubjects,
+    findSubjectKey: findSubjectKey,
+    selectOnlySubject: selectOnlySubject,
     updateSubjectUI: updateSubjectUI,
     generateQuizQuestions: generateQuizQuestions,
     startQuiz: startQuiz,

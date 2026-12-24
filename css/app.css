@@ -2356,6 +2356,44 @@ sub { bottom: -0.25em; }
 
 .modal .unlock-progress.done { color: #15803d; }
 
+.modal-icon.nickname-icon {
+  background: linear-gradient(135deg, #eef0ff, #f3e8ff);
+  color: var(--brand);
+}
+
+.nickname-input {
+  width: 100%;
+  padding: 0.92rem 1rem;
+  border-radius: 16px;
+  border: 1.5px solid #ded9f5;
+  background: #fbfaff;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink);
+  text-align: center;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.nickname-input::placeholder {
+  color: #b3aed0;
+  font-weight: 500;
+}
+
+.nickname-input:focus {
+  border-color: var(--brand);
+  background: #fff;
+  box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.12);
+}
+
+.nickname-error {
+  min-height: 1.1em;
+  margin-top: 7px;
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: #dc2626;
+}
+
 /* ============ WEEKLY RANKING ============ */
 .leaderboard-card {
   background:
@@ -2569,6 +2607,47 @@ sub { bottom: -0.25em; }
   color: #92400e;
   border-color: #fbd88f;
   background: rgba(255, 255, 255, 0.85);
+}
+
+.lb-me-tagrow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lb-me-tagrow .lb-me-tag {
+  margin-top: 6px;
+}
+
+.lb-name-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid #ddd8fb;
+  background: #fff;
+  color: #5b54a8;
+  font-size: 0.67rem;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1.3;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+.lb-name-btn:active {
+  transform: scale(0.96);
+  background: #f4f1ff;
+}
+
+.lb-name-btn i {
+  font-size: 0.6rem;
+}
+
+.lb-me.is-empty .lb-name-btn {
+  margin-top: 10px;
 }
 
 /* Podium */

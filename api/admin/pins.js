@@ -9,6 +9,7 @@
  */
 
 const pinsStore = require('../_utils/pins');
+const adminAuth = require('../_utils/auth');
 
 function getHeader(req, name) {
   try {
@@ -20,21 +21,27 @@ function getHeader(req, name) {
   }
 }
 
+// Accept either the legacy server-to-server secret header or a signed-in
+// admin session cookie from the merged /admin panel.
 function isAuthorized(req) {
   const secret = process.env.PIN_ADMIN_SECRET ? String(process.env.PIN_ADMIN_SECRET) : '';
-  if (!secret) return { ok: false, reason: 'not_configured' };
-  const hdr = String(getHeader(req, 'x-pin-admin-secret') || '').trim();
-  const auth = String(getHeader(req, 'authorization') || '');
-  const bearer = auth.toLowerCase().indexOf('bearer ') === 0 ? auth.slice(7).trim() : '';
-  if (hdr === secret || bearer === secret) return { ok: true };
+  if (secret) {
+    const hdr = String(getHeader(req, 'x-pin-admin-secret') || '').trim();
+    const rawAuth = String(getHeader(req, 'authorization') || '');
+    const bearer = rawAuth.toLowerCase().indexOf('bearer ') === 0 ? rawAuth.slice(7).trim() : '';
+    if (hdr === secret || bearer === secret) return { ok: true };
+  }
+  if (adminAuth.getSession(req)) return { ok: true };
+  if (!secret && !process.env.ADMIN_PASSWORD) return { ok: false, reason: 'not_configured' };
   return { ok: false, reason: 'unauthorized' };
 }
 
 module.exports = async function handler(req, res) {
+  if (typeof adminAuth.noStore === 'function') adminAuth.noStore(res);
   const authz = isAuthorized(req);
   if (!authz.ok) {
     if (authz.reason === 'not_configured') {
-      return res.status(500).json({ success: false, message: 'PIN admin secret not configured' });
+      return res.status(500).json({ success: false, message: 'Admin access not configured' });
     }
     return res.status(401).json({ success: false, message: 'Unauthorized' });
   }

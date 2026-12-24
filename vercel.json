@@ -1,4 +1,13 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "cleanUrls": true
+  "cleanUrls": true,
+  "rewrites": [
+    { "source": "/admin", "destination": "/admin/index.html" },
+    { "source": "/admin/login", "destination": "/admin/login.html" },
+    { "source": "/admin/share", "destination": "/admin/share.html" },
+    { "source": "/admin/questions", "destination": "/admin/questions.html" },
+    { "source": "/admin/pins", "destination": "/admin/pins.html" },
+    { "source": "/admin/tasks", "destination": "/admin/tasks.html" },
+    { "source": "/admin/users", "destination": "/admin/users.html" }
+  ]
 }

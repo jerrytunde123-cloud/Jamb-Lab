@@ -1,19 +1,107 @@
 /**
  * Shared Vercel KV helpers (Upstash Redis REST API)
- * Used by Jamb-Lab serverless PIN endpoints.
+ * Used by Jamb-Lab serverless endpoints.
+ *
+ * During local `vite dev` the dev middleware sets JAMBLAB_DEV_API=1 and
+ * seeds a tiny in-memory fallback so the /admin panel works on a phone
+ * preview without cloud credentials. Production (Vercel) always talks to
+ * Upstash and never touches the memory store.
  */
 
-const KV_URL = process.env.KV_REST_API_URL;
-const KV_TOKEN = process.env.KV_REST_API_TOKEN;
+function kvConfig() {
+  return {
+    url: process.env.KV_REST_API_URL || '',
+    token: process.env.KV_REST_API_TOKEN || ''
+  };
+}
+
+const memoryStrings = new Map();
+const memorySets = new Map();
+const memoryHashes = new Map();
+
+function globToRegExp(pattern) {
+  const escaped = String(pattern || '*').replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
+  return new RegExp('^' + escaped + '$');
+}
+
+function memoryCmd(cmd) {
+  const name = String(cmd[0] || '').toUpperCase();
+  const key = cmd[1];
+  switch (name) {
+    case 'GET':
+      return memoryStrings.has(key) ? memoryStrings.get(key) : null;
+    case 'SET': {
+      const opts = cmd.slice(3).map(function(v) { return String(v).toUpperCase(); });
+      if (opts.indexOf('NX') !== -1 && memoryStrings.has(key)) return null;
+      memoryStrings.set(key, String(cmd[2]));
+      return 'OK';
+    }
+    case 'DEL': {
+      let count = 0;
+      cmd.slice(1).forEach(function(k) {
+        if (memoryStrings.delete(k)) count++;
+        if (memorySets.delete(k)) count++;
+        if (memoryHashes.delete(k)) count++;
+      });
+      return count;
+    }
+    case 'KEYS': {
+      const re = globToRegExp(key);
+      const all = new Set([...memoryStrings.keys(), ...memorySets.keys(), ...memoryHashes.keys()]);
+      return Array.from(all).filter(function(k) { return re.test(k); });
+    }
+    case 'MGET':
+      return cmd.slice(1).map(function(k) {
+        return memoryStrings.has(k) ? memoryStrings.get(k) : null;
+      });
+    case 'INCR': {
+      const next = (parseInt(memoryStrings.get(key), 10) || 0) + 1;
+      memoryStrings.set(key, String(next));
+      return next;
+    }
+    case 'SADD': {
+      if (!memorySets.has(key)) memorySets.set(key, new Set());
+      const set = memorySets.get(key);
+      const before = set.size;
+      set.add(String(cmd[2]));
+      return set.size - before;
+    }
+    case 'SCARD':
+      return memorySets.has(key) ? memorySets.get(key).size : 0;
+    case 'HGET': {
+      const hash = memoryHashes.get(key);
+      return hash && hash.has(cmd[2]) ? hash.get(cmd[2]) : null;
+    }
+    case 'HSET': {
+      if (!memoryHashes.has(key)) memoryHashes.set(key, new Map());
+      const hash = memoryHashes.get(key);
+      hash.set(String(cmd[2]), String(cmd[3]));
+      return 1;
+    }
+    case 'HGETALL': {
+      const hash = memoryHashes.get(key);
+      if (!hash) return [];
+      const out = [];
+      hash.forEach(function(v, k) { out.push(k, v); });
+      return out;
+    }
+    case 'EXPIRE':
+      return 1;
+    default:
+      throw new Error('Unsupported memory KV command: ' + name);
+  }
+}
 
 async function kvCmd(cmd) {
-  if (!KV_URL || !KV_TOKEN) {
+  const { url, token } = kvConfig();
+  if (!url || !token) {
+    if (process.env.JAMBLAB_DEV_API === '1') return memoryCmd(cmd);
     throw new Error('KV not configured (missing KV_REST_API_URL or KV_REST_API_TOKEN)');
   }
-  const r = await fetch(KV_URL, {
+  const r = await fetch(url, {
     method: 'POST',
     headers: {
-      Authorization: 'Bearer ' + KV_TOKEN,
+      Authorization: 'Bearer ' + token,
       'Content-Type': 'application/json'
     },
     body: JSON.stringify(cmd)
@@ -52,4 +140,16 @@ async function mget(keyList) {
   return kvCmd(['MGET'].concat(keyList));
 }
 
-module.exports = { kvCmd, getJSON, setJSON, del, keys, mget };
+async function incr(key) {
+  return kvCmd(['INCR', key]);
+}
+
+async function sadd(key, member) {
+  return kvCmd(['SADD', key, member]);
+}
+
+async function scard(key) {
+  return kvCmd(['SCARD', key]);
+}
+
+module.exports = { kvCmd, getJSON, setJSON, del, keys, mget, incr, sadd, scard };

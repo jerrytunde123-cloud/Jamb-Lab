@@ -13,6 +13,7 @@
 import JAMB_STATE from './state.js';
 import JAMB_UTILS from './utils.js';
 import JAMB_POINTS from './points.js';
+import JAMB_NICKNAME from './nickname.js';
 
 const JAMB_LEADERBOARD = (function() {
   'use strict';
@@ -20,6 +21,7 @@ const JAMB_LEADERBOARD = (function() {
   const state = JAMB_STATE;
   const utils = JAMB_UTILS;
   const points = JAMB_POINTS;
+  const nickname = JAMB_NICKNAME;
 
   const DAY_MS = 24 * 60 * 60 * 1000;
   const HOUR_MS = 60 * 60 * 1000;
@@ -41,6 +43,7 @@ const JAMB_LEADERBOARD = (function() {
 
   let expanded = false;
   let toggleBound = false;
+  let nameBound = false;
   let lastPayload = null;
 
   function round2(n) {
@@ -49,6 +52,10 @@ const JAMB_LEADERBOARD = (function() {
 
   function getUserId() {
     return state.getUserId() || localStorage.getItem('jamb_uid') || 'GUEST';
+  }
+
+  function myNickname() {
+    return nickname.get();
   }
 
   // Keep week boundaries identical to api/leaderboard.js.
@@ -110,7 +117,8 @@ const JAMB_LEADERBOARD = (function() {
         quizzes: Number(e.quizzes) || 0,
         best: Number(e.best) || 0,
         firstAt: Number(e.firstAt) || 0,
-        updatedAt: Number(e.updatedAt) || 0
+        updatedAt: Number(e.updatedAt) || 0,
+        nickname: String(e.nickname || e.name || '')
       };
     });
 
@@ -136,11 +144,13 @@ const JAMB_LEADERBOARD = (function() {
   }
 
   function toRows(ranked, myId) {
+    const myName = myNickname();
     return ranked.map(function(entry, index) {
       const isYou = entry.id === myId;
+      const nick = String(entry.nickname || '');
       return {
         rank: index + 1,
-        name: isYou ? 'You' : 'Player ' + String(entry.id).slice(0, 3).toUpperCase(),
+        name: isYou ? (nick || myName || 'You') : (nick || 'Player ' + String(entry.id).slice(0, 3).toUpperCase()),
         isYou: isYou,
         avg: round2(entry.avg),
         quizzes: entry.quizzes,
@@ -202,7 +212,8 @@ const JAMB_LEADERBOARD = (function() {
       best: 95,
       firstAt: base - 150 * 1000,
       updatedAt: base,
-      demo: true
+      demo: true,
+      nickname: myNickname()
     };
     return { week: week, entries: entries };
   }
@@ -254,7 +265,8 @@ const JAMB_LEADERBOARD = (function() {
       best: Math.max(Number(prev.best) || 0, pct),
       firstAt: Number(prev.firstAt) || now,
       updatedAt: now,
-      demo: false
+      demo: false,
+      nickname: myNickname() || prev.nickname || ''
     };
     saveLocal(data.store);
     return localPayload();
@@ -305,6 +317,11 @@ const JAMB_LEADERBOARD = (function() {
       el.appendChild(icon);
       el.appendChild(make('div', 'lb-me-title', 'Take a quiz to enter this week\'s ranking'));
       el.appendChild(make('div', 'lb-me-sub', 'Your average quiz score this week decides your position.'));
+      const nameBtn = make('button', 'lb-name-btn');
+      nameBtn.type = 'button';
+      nameBtn.innerHTML = '<i class="fas fa-pen"></i> ' + (myNickname() ? 'Edit nickname' : 'Set nickname');
+      nameBtn.addEventListener('click', function() { nickname.openEdit(); });
+      el.appendChild(nameBtn);
       return;
     }
 
@@ -318,11 +335,19 @@ const JAMB_LEADERBOARD = (function() {
     info.appendChild(make('div', 'lb-me-sub',
       'Avg ' + formatPct(me.avg) + ' · ' + quizCount(me.quizzes)));
 
+    const tagRow = make('div', 'lb-me-tagrow');
     const tag = make('div', 'lb-me-tag' + (topThree ? ' prize' : ''));
     tag.innerHTML = topThree
       ? '<i class="fas fa-gift"></i> On track for ' + Number(payload.rewards[rank - 1]) + ' pts'
       : '<i class="fas fa-arrow-up"></i> Top 3 earn weekly points';
-    info.appendChild(tag);
+    tagRow.appendChild(tag);
+
+    const nameBtn = make('button', 'lb-name-btn');
+    nameBtn.type = 'button';
+    nameBtn.innerHTML = '<i class="fas fa-pen"></i> ' + (myNickname() ? 'Edit nickname' : 'Set nickname');
+    nameBtn.addEventListener('click', function() { nickname.openEdit(); });
+    tagRow.appendChild(nameBtn);
+    info.appendChild(tagRow);
 
     el.appendChild(badge);
     el.appendChild(info);
@@ -346,7 +371,7 @@ const JAMB_LEADERBOARD = (function() {
     const row = make('div', 'lb-row' + (entry.isYou ? ' is-you' : ''));
     row.appendChild(make('span', 'lb-row-rank', '#' + entry.rank));
 
-    const avatarText = entry.isYou ? 'YOU' : entry.name.replace('Player ', '').slice(0, 3);
+    const avatarText = entry.isYou ? 'YOU' : entry.name.replace(/^Player /, '').slice(0, 3).toUpperCase();
     row.appendChild(make('span', 'lb-row-avatar', avatarText));
 
     const info = make('div', 'lb-row-info');
@@ -484,6 +509,37 @@ const JAMB_LEADERBOARD = (function() {
       .catch(function() { return null; });
   }
 
+  function updateLocalNickname(name) {
+    const data = getLocalStore();
+    const myId = getUserId();
+    if (data.store.entries[myId]) {
+      data.store.entries[myId].nickname = name || '';
+      saveLocal(data.store);
+    }
+  }
+
+  // Called when the player saves a new nickname in the nickname modal.
+  function setNickname(name) {
+    const clean = nickname.sanitize(name || '');
+    updateLocalNickname(clean);
+
+    if (!clean) {
+      if (lastPayload && lastPayload.mode === 'local') render(localPayload());
+      return Promise.resolve(lastPayload);
+    }
+
+    return requestLive('set_name', { nickname: clean })
+      .then(function(data) {
+        render(data);
+        return data;
+      })
+      .catch(function() {
+        const data = localPayload();
+        render(data);
+        return data;
+      });
+  }
+
   function setup() {
     if (!toggleBound) {
       const toggle = utils.$('lbToggle');
@@ -495,6 +551,10 @@ const JAMB_LEADERBOARD = (function() {
         });
       }
     }
+    if (!nameBound) {
+      nameBound = true;
+      nickname.onChange(function(name) { setNickname(name); });
+    }
     return Promise.all([loadBoard(), claimWeeklyReward()]).then(function(results) {
       return results[0];
     });
@@ -504,7 +564,8 @@ const JAMB_LEADERBOARD = (function() {
     const payload = {
       score: scorePct(score),
       correct: score && score.correct,
-      total: score && score.total
+      total: score && score.total,
+      nickname: myNickname()
     };
     return requestLive('submit', payload)
       .then(function(data) {
@@ -524,6 +585,7 @@ const JAMB_LEADERBOARD = (function() {
     setup: setup,
     recordScore: recordScore,
     refresh: loadBoard,
+    setNickname: setNickname,
     getWeekInfo: weekInfo,
     _test: {
       weekInfo: weekInfo,

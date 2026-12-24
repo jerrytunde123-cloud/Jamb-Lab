@@ -8,7 +8,7 @@ import { vi } from 'vitest';
 
 const require = createRequire(import.meta.url);
 const handler = require('../api/leaderboard.js');
-const { weekInfo, rankEntries, scoreFromBody, parseHash } = handler._internals;
+const { weekInfo, rankEntries, scoreFromBody, parseHash, sanitizeNickname } = handler._internals;
 
 function makeRes() {
   const res = {
@@ -128,6 +128,15 @@ describe('weekly ranking API internals', function() {
     expect(parsed.AAA.avg).toBe(80);
     expect(parsed.BBB.avg).toBe(70);
   });
+
+  it('sanitizes and validates nicknames', function() {
+    expect(sanitizeNickname('  Ada   Love  ')).toBe('Ada Love');
+    expect(sanitizeNickname('Top_Jambber-1')).toBe('Top_Jambber-1');
+    expect(sanitizeNickname('<script>alert(1)</script>')).toBe('scriptalert1script');
+    expect(sanitizeNickname('A')).toBe('');
+    expect(sanitizeNickname('')).toBe('');
+    expect(sanitizeNickname('x'.repeat(40))).toBe('x'.repeat(20));
+  });
 });
 
 describe('weekly ranking handler', function() {
@@ -150,31 +159,39 @@ describe('weekly ranking handler', function() {
     vi.setSystemTime(new Date('2026-01-05T09:00:00Z'));
 
     const results = [
-      ['ALPHA100', 20, 20],
-      ['BETA3000', 15, 20],
-      ['GAMMA700', 10, 20],
-      ['DELTA900', 5, 20]
+      ['ALPHA100', 20, 20, 'TopStar'],
+      ['BETA3000', 15, 20, 'Ada'],
+      ['GAMMA700', 10, 20, ''],
+      ['DELTA900', 5, 20, '']
     ];
-    for (const [userId, correct, total] of results) {
+    for (const [userId, correct, total, nickname] of results) {
       const r = await call({
-        action: 'submit', userId: userId, correct: correct, total: total
+        action: 'submit', userId: userId, correct: correct, total: total, nickname: nickname
       });
       expect(r.statusCode).toBe(200);
       expect(r.body.success).toBe(true);
     }
 
-    // A second quiz updates the user's average (75 and 60 -> 67.5).
+    // A second quiz updates the user's average (75 and 60 -> 67.5) and
+    // keeps the nickname when the request omits it.
     await call({ action: 'submit', userId: 'BETA3000', correct: 12, total: 20 });
 
     const board = await call({ action: 'get', userId: 'BETA3000' });
     expect(board.body.entries.map(function(e) { return [e.rank, e.name, e.avg]; })).toEqual([
-      [1, 'Player ALP', 100],
-      [2, 'You', 67.5],
+      [1, 'TopStar', 100],
+      [2, 'Ada', 67.5],
       [3, 'Player GAM', 50],
       [4, 'Player DEL', 25]
     ]);
     expect(board.body.me.rank).toBe(2);
     expect(board.body.rewards).toEqual([15, 10, 5]);
+
+    // Changing the nickname updates the current week's row too.
+    const renamed = await call({ action: 'set_name', userId: 'BETA3000', nickname: 'Ada L.' });
+    expect(renamed.statusCode).toBe(200);
+    expect(renamed.body.entries[1].name).toBe('Ada L.');
+    const invalidName = await call({ action: 'set_name', userId: 'BETA3000', nickname: '!' });
+    expect(invalidName.statusCode).toBe(400);
 
     // Further submits are ignored for a missing/invalid userId.
     const bad = await call({ action: 'submit', userId: 'x', correct: 1, total: 2 });

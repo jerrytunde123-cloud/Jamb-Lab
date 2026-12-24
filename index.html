@@ -400,6 +400,21 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="nicknameModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="nicknameTitle">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="modal-icon nickname-icon"><i class="fas fa-user-edit"></i></div>
+    <h3 id="nicknameTitle">What should we call you?</h3>
+    <p id="nicknameCopy">Pick a nickname for the weekly ranking. You can change it later.</p>
+    <input class="nickname-input" id="nicknameInput" type="text" maxlength="20" placeholder="e.g. Ada or TopJambber" autocomplete="nickname" autocapitalize="words" spellcheck="false">
+    <div class="nickname-error" id="nicknameError" role="alert"></div>
+    <div class="modal-actions">
+      <button class="btn-block btn-primary" id="nicknameSaveBtn" type="button"><i class="fas fa-play"></i> Save &amp; continue</button>
+      <button class="btn-secondary" id="nicknameSkipBtn" type="button">Skip for now</button>
+    </div>
+  </div>
+</div>
+
 <script type="module" src="/js/main.js"></script>
 </body>
 </html>

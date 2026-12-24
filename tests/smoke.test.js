@@ -211,6 +211,14 @@ describe('app smoke', function() {
     visitChannelAndReturn();
     openSpy.mockRestore();
 
+    // First quiz asks for a ranking nickname before starting.
+    expect(document.getElementById('nicknameModal').classList.contains('show')).toBe(true);
+    expect(quizScreen.style.display).not.toBe('block');
+    document.getElementById('nicknameInput').value = 'Ada';
+    document.getElementById('nicknameSaveBtn').click();
+
+    expect(document.getElementById('nicknameModal').classList.contains('show')).toBe(false);
+    expect(localStorage.getItem('jamb_nickname')).toBe('Ada');
     expect(quizScreen.style.display).toBe('block');
     expect(document.getElementById('mainScreen').style.display).toBe('none');
     // Points are used up (5 points deducted for 1 subject)

@@ -16,6 +16,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
 const WAT_OFFSET_MS = HOUR_MS; // West Africa Time is UTC+1 all year.
 const WEEK_TTL_SECONDS = 14 * 24 * 60 * 60; // keep finished weeks long enough to pay prizes
+const NAMES_KEY = 'lb:names';
+const NAMES_TTL_SECONDS = 90 * 24 * 60 * 60;
 const REWARDS = [15, 10, 5];
 const MAX_TOP = 50;
 
@@ -32,7 +34,8 @@ function rankEntries(entries) {
       quizzes: Number(e.quizzes) || 0,
       best: Number(e.best) || 0,
       firstAt: Number(e.firstAt) || 0,
-      updatedAt: Number(e.updatedAt) || 0
+      updatedAt: Number(e.updatedAt) || 0,
+      nickname: String(e.nickname || '')
     };
   });
 
@@ -76,21 +79,37 @@ function maskUser(userId) {
   return 'Player ' + String(userId || '').slice(0, 3).toUpperCase();
 }
 
-function publicRow(entry, rank, myId) {
+// Same rules as the client (js/nickname.js): 2-20 chars, letters/numbers
+// plus spaces, dot, underscore and hyphen; must start alphanumeric.
+function sanitizeNickname(raw) {
+  const text = String(raw == null ? '' : raw)
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .replace(/[^A-Za-z0-9 ._-]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 20)
+    .trim();
+  if (text.length < 2 || !/^[A-Za-z0-9][A-Za-z0-9 ._-]*$/.test(text)) return '';
+  return text;
+}
+
+function publicRow(entry, rank, myId, names) {
+  const isYou = entry.id === myId;
+  const nick = sanitizeNickname(entry.nickname || (names && names[entry.id]) || '');
   return {
     rank: rank,
-    name: entry.id === myId ? 'You' : maskUser(entry.id),
-    isYou: entry.id === myId,
+    name: nick || (isYou ? 'You' : maskUser(entry.id)),
+    isYou: isYou,
     avg: round2(entry.avg),
     quizzes: entry.quizzes,
     best: round2(entry.best)
   };
 }
 
-function buildPayload(entries, myId, info) {
+function buildPayload(entries, myId, info, names) {
   const ranked = rankEntries(entries);
   const rows = ranked.map(function(entry, i) {
-    return publicRow(entry, i + 1, myId);
+    return publicRow(entry, i + 1, myId, names);
   });
   const me = rows.filter(function(row) { return row.isYou; })[0] || null;
 
@@ -205,6 +224,10 @@ async function handler(req, res) {
     return parseHash(await kvCmd(['HGETALL', weekKey(week)]));
   }
 
+  async function loadNames() {
+    return parseHash(await kvCmd(['HGETALL', NAMES_KEY]));
+  }
+
   try {
     const action = body.action || 'get';
     const userId = sanitizeUserId(body.userId);
@@ -213,7 +236,35 @@ async function handler(req, res) {
 
     if (action === 'get') {
       const entries = await loadWeek(info.week);
-      return res.status(200).json(buildPayload(entries, userId, info));
+      const names = await loadNames();
+      return res.status(200).json(buildPayload(entries, userId, info, names));
+    }
+
+    if (action === 'set_name') {
+      if (!userId) {
+        return res.status(400).json({ success: false, message: 'Missing or invalid userId' });
+      }
+      const nick = sanitizeNickname(body.nickname);
+      if (!nick) {
+        return res.status(400).json({ success: false, message: 'Invalid nickname' });
+      }
+
+      await kvCmd(['HSET', NAMES_KEY, userId, nick]);
+      await kvCmd(['EXPIRE', NAMES_KEY, NAMES_TTL_SECONDS]);
+
+      const key = weekKey(info.week);
+      const prev = parseJsonValue(await kvCmd(['HGET', key, userId]));
+      if (prev && typeof prev === 'object') {
+        prev.nickname = nick;
+        await kvCmd(['HSET', key, userId, JSON.stringify(prev)]);
+        await kvCmd(['EXPIRE', key, WEEK_TTL_SECONDS]);
+      }
+
+      const entries = await loadWeek(info.week);
+      const names = await loadNames();
+      const payload = buildPayload(entries, userId, info, names);
+      payload.renamed = true;
+      return res.status(200).json(payload);
     }
 
     if (action === 'submit') {
@@ -235,6 +286,14 @@ async function handler(req, res) {
         updatedAt: now
       };
 
+      const names = await loadNames();
+      const submittedNick = sanitizeNickname(body.nickname);
+      const nick = submittedNick || sanitizeNickname(prev.nickname) || sanitizeNickname(names[userId]) || '';
+      if (submittedNick) {
+        await kvCmd(['HSET', NAMES_KEY, userId, submittedNick]);
+        await kvCmd(['EXPIRE', NAMES_KEY, NAMES_TTL_SECONDS]);
+      }
+
       const quizzes = (Number(prev.quizzes) || 0) + 1;
       const sum = round2((Number(prev.sum) || 0) + result.pct);
       const next = {
@@ -243,14 +302,15 @@ async function handler(req, res) {
         avg: round2(sum / quizzes),
         best: Math.max(Number(prev.best) || 0, result.pct),
         firstAt: Number(prev.firstAt) || now,
-        updatedAt: now
+        updatedAt: now,
+        nickname: nick
       };
 
       await kvCmd(['HSET', key, userId, JSON.stringify(next)]);
       await kvCmd(['EXPIRE', key, WEEK_TTL_SECONDS]);
 
       const entries = await loadWeek(info.week);
-      const payload = buildPayload(entries, userId, info);
+      const payload = buildPayload(entries, userId, info, names);
       payload.submitted = true;
       return res.status(200).json(payload);
     }
@@ -304,6 +364,7 @@ module.exports._internals = {
   rankEntries: rankEntries,
   buildPayload: buildPayload,
   maskUser: maskUser,
+  sanitizeNickname: sanitizeNickname,
   scoreFromBody: scoreFromBody,
   parseHash: parseHash,
   REWARDS: REWARDS

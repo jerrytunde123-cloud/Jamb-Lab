@@ -18,8 +18,43 @@ npm run dev                  # http://localhost:8000
 ```
 
 `npm run build` outputs a static `dist/` (preview with `npm run preview`).
-On Vercel, set only `VITE_UTMELAB_API_KEY` in the project dashboard —
-the API base is hardcoded in `js/api.js`. Vercel auto-detects Vite, no extra config needed.
+On Vercel, set `VITE_UTMELAB_API_KEY` plus the admin/ranking variables below in
+the project dashboard — the API base is hardcoded in `js/api.js`. Vercel
+auto-detects Vite, no extra config needed.
+
+### Admin panel (`/admin`)
+
+The admin panel lives in the same project:
+
+- `/admin` — dashboard (traffic, users, questions, PINs, tasks)
+- `/admin/share` — per-subject share links (`/?subject=<key>`) with WhatsApp / Telegram buttons
+- `/admin/questions`, `/admin/pins`, `/admin/tasks`, `/admin/users`
+
+Set these server-side env vars on Vercel:
+
+| Variable | Purpose |
+| --- | --- |
+| `ADMIN_PASSWORD` | Password for `/admin` login |
+| `SESSION_SECRET` | Long random string used to sign the admin session cookie |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Upstash Redis / Vercel KV (admin data, PINs, weekly ranking) |
+| `PIN_ADMIN_SECRET` | Optional legacy header secret still accepted by `/api/admin/pins` |
+
+During local `npm run dev`, `/api/ping` and `/api/admin/*` run through a dev
+shim with an in-memory KV store, so you can open `http://<your-ip>:8000/admin`
+and log in with `ADMIN_PASSWORD` (defaults to `admin` locally if unset).
+
+### Nickname + weekly ranking
+
+On the first quiz the app asks for a nickname (stored in `localStorage` and
+synced to the shared leaderboard). The weekly ranking averages quiz scores per
+week (WAT Mon–Sun); the top 3 automatically claim 15 / 10 / 5 points when the
+week ends.
+
+### Subject share links
+
+An admin-generated link such as `/?subject=mathematics` pre-selects that
+subject and opens its quiz once the visitor has joined the compulsory
+channels (the usual points cost still applies).
 
 ### Question source
 
@@ -50,15 +85,21 @@ are keyed too and are fetched with the API key.
 
 ### Vercel
 
-This is a static site. `vercel.json` tells Vercel not to run npm, not to use a framework, and to publish the repo root (not `assets/`). Push to GitHub and Vercel will redeploy.
+Vercel auto-detects Vite: push to GitHub and it runs `npm run build`, publishes
+`dist/` (which includes `public/admin`, `public/css/admin.css`, `public/js/admin`,
+the manifest and service worker), and serves the `api/` serverless functions.
+`vercel.json` adds `cleanUrls` and clean `/admin` rewrites.
 
 In the Vercel project settings, confirm:
 
-- Framework Preset: **Other**
+- Framework Preset: **Vite**
 - Root Directory: **empty** (the repo root)
-- Output Directory: **`.`**
-- Install Command: **empty**
-- Build Command: **empty**
+- Build Command: `npm run build`
+- Output Directory: `dist`
+
+Set `VITE_UTMELAB_API_KEY`, `ADMIN_PASSWORD`, `SESSION_SECRET`,
+`KV_REST_API_URL` and `KV_REST_API_TOKEN` in the project's Environment
+Variables.
 
 ## Layout
 
@@ -76,7 +117,13 @@ Jamb-Lab/
 │   ├── api.js          # utmelab-api adapter (catalog + questions)
 │   ├── subject-map.js  # subject keys, API slugs, icons
 │   ├── questions.js    # subject grid, lazy row loading, quiz engine
+│   ├── nickname.js     # first-run nickname prompt + edit sheet
+│   ├── leaderboard.js  # weekly ranking UI/client
 │   └── main.js         # wires the UI
+├── api/                # Vercel serverless endpoints (leaderboard, pins, admin)
+├── public/admin/       # merged admin panel HTML
+├── public/js/admin/    # merged admin panel scripts
+├── public/css/admin.css
 ├── assets/
 │   ├── favicon.svg
 │   └── jamb-crest.png
