@@ -3,8 +3,8 @@
  * Downloads the current question bank as question-bank.json
  */
 
-const auth = require('../_utils/auth');
-const kv = require('../_utils/kv');
+const auth = require('../../_utils/auth');
+const kv = require('../../_utils/kv');
 
 module.exports = async function handler(req, res) {
   auth.noStore(res);

@@ -1,4 +1,4 @@
-const auth = require('../_utils/auth');
+const auth = require('../../_utils/auth');
 
 module.exports = async function handler(req, res) {
   auth.noStore(res);

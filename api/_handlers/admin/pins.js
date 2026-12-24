@@ -8,8 +8,8 @@
  * POST { action: 'delete', code }
  */
 
-const pinsStore = require('../_utils/pins');
-const adminAuth = require('../_utils/auth');
+const pinsStore = require('../../_utils/pins');
+const adminAuth = require('../../_utils/auth');
 
 function getHeader(req, name) {
   try {

@@ -4,8 +4,8 @@
  *   body: { tasks: [ { key, label, url, points, channelId, type: 'telegram'|'whatsapp', active } ] }
  */
 
-const auth = require('../_utils/auth');
-const kv = require('../_utils/kv');
+const auth = require('../../_utils/auth');
+const kv = require('../../_utils/kv');
 
 const KEY = 'jamb:tasks';
 

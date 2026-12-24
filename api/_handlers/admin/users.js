@@ -3,8 +3,8 @@
  * Query params: ?limit=1000
  */
 
-const auth = require('../_utils/auth');
-const kv = require('../_utils/kv');
+const auth = require('../../_utils/auth');
+const kv = require('../../_utils/kv');
 
 module.exports = async function handler(req, res) {
   auth.noStore(res);

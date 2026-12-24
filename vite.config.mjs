@@ -42,21 +42,14 @@ function readJsonBody(req) {
 function localApiDev() {
   const routes = {
     '/api/ping': 'api/ping.js',
-    '/api/admin/login': 'api/admin/login.js',
-    '/api/admin/verify': 'api/admin/verify.js',
-    '/api/admin/logout': 'api/admin/logout.js',
-    '/api/admin/stats': 'api/admin/stats.js',
-    '/api/admin/users': 'api/admin/users.js',
-    '/api/admin/tasks': 'api/admin/tasks.js',
-    '/api/admin/questions': 'api/admin/questions.js',
-    '/api/admin/pins': 'api/admin/pins.js',
-    '/api/admin/export-pins': 'api/admin/export-pins.js',
-    '/api/admin/export-questions': 'api/admin/export-questions.js',
   };
 
   async function handle(req, res, next) {
     const url = new URL(req.url || '/', 'http://localhost');
-    const file = routes[url.pathname];
+    let file = routes[url.pathname];
+    if (!file && url.pathname.indexOf('/api/admin/') === 0) {
+      file = 'api/admin/[...route].js';
+    }
     if (!file) return next();
 
     const root = process.cwd();

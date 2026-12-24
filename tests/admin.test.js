@@ -4,11 +4,12 @@
 
 import { vi } from 'vitest';
 
-const login = require('../api/admin/login.js');
-const verify = require('../api/admin/verify.js');
-const logout = require('../api/admin/logout.js');
-const stats = require('../api/admin/stats.js');
-const pins = require('../api/admin/pins.js');
+const login = require('../api/_handlers/admin/login.js');
+const verify = require('../api/_handlers/admin/verify.js');
+const logout = require('../api/_handlers/admin/logout.js');
+const stats = require('../api/_handlers/admin/stats.js');
+const pins = require('../api/_handlers/admin/pins.js');
+const router = require('../api/admin/[...route].js');
 
 function createRes() {
   const res = {
@@ -130,5 +131,31 @@ describe('admin auth + merged API', function() {
     const denied = createRes();
     await pins({ method: 'GET', headers: { 'x-pin-admin-secret': 'wrong' } }, denied);
     expect(denied.statusCode).toBe(401);
+  });
+
+  it('dispatches /api/admin/* through a single catch-all function', async function() {
+    const loginRes = createRes();
+    await router({
+      method: 'POST',
+      url: '/api/admin/login',
+      headers: {},
+      body: { password: 'test-secret-pw' }
+    }, loginRes);
+    expect(loginRes.statusCode).toBe(200);
+    expect(loginRes.body.success).toBe(true);
+
+    const cookie = cookieFrom(loginRes);
+    const statsRes = createRes();
+    await router({
+      method: 'GET',
+      url: '/api/admin/stats?x=1',
+      headers: { cookie }
+    }, statsRes);
+    expect(statsRes.statusCode).toBe(200);
+    expect(statsRes.body.success).toBe(true);
+
+    const missing = createRes();
+    await router({ method: 'GET', url: '/api/admin/nope', headers: {} }, missing);
+    expect(missing.statusCode).toBe(404);
   });
 });

@@ -3,8 +3,8 @@
  * Downloads all PINs as CSV straight from this project's PIN store.
  */
 
-const auth = require('../_utils/auth');
-const pinsStore = require('../_utils/pins');
+const auth = require('../../_utils/auth');
+const pinsStore = require('../../_utils/pins');
 
 module.exports = async function handler(req, res) {
   auth.noStore(res);

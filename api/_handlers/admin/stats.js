@@ -3,9 +3,9 @@
  * Returns dashboard KPIs + 14-day traffic history.
  */
 
-const auth = require('../_utils/auth');
-const kv = require('../_utils/kv');
-const pinsStore = require('../_utils/pins');
+const auth = require('../../_utils/auth');
+const kv = require('../../_utils/kv');
+const pinsStore = require('../../_utils/pins');
 
 function dayOffset(offset) {
   const d = new Date();

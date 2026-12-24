@@ -6,8 +6,8 @@
  * All edits happen client-side; the whole bank is sent back on save.
  */
 
-const auth = require('../_utils/auth');
-const kv = require('../_utils/kv');
+const auth = require('../../_utils/auth');
+const kv = require('../../_utils/kv');
 
 const KEY = 'jamb:questions';
 
