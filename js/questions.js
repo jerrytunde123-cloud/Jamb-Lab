@@ -6,6 +6,7 @@ import JAMB_STATE from './state.js';
 import JAMB_UTILS from './utils.js';
 import JAMB_POINTS from './points.js';
 import JAMB_HISTORY from './history.js';
+import JAMB_LEADERBOARD from './leaderboard.js';
 import { apiEnabled, buildBankFromCatalog, fetchApiBank, fetchApiSubjects } from './api.js';
 import { readCache, writeCache } from './cache.js';
 import { addSeen, clearSeen, getSeen } from './seen.js';
@@ -17,6 +18,7 @@ const JAMB_QUESTIONS = (function() {
   const utils = JAMB_UTILS;
   const points = JAMB_POINTS;
   const history = JAMB_HISTORY;
+  const leaderboard = JAMB_LEADERBOARD;
 
   const QUIZ_CONFIG = state.getConfig().QUIZ;
   const POINTS_CONFIG = state.getConfig().POINTS;
@@ -778,6 +780,11 @@ const JAMB_QUESTIONS = (function() {
           badge.classList.remove('show');
         }
       }
+    }
+
+    // Record the score on this week's ranking board (live or local preview).
+    if (leaderboard && typeof leaderboard.recordScore === 'function') {
+      leaderboard.recordScore(score);
     }
   }
 

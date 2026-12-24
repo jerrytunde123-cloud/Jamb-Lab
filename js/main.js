@@ -10,6 +10,7 @@ import JAMB_UNLOCK from './unlock.js';
 import JAMB_QUESTIONS from './questions.js';
 import JAMB_PURCHASE from './purchase.js';
 import JAMB_COLLAPSE from './collapse.js';
+import JAMB_LEADERBOARD from './leaderboard.js';
 
 const JAMB_APP = (function() {
   'use strict';
@@ -21,6 +22,7 @@ const JAMB_APP = (function() {
   const unlock = JAMB_UNLOCK;
   const questionsModule = JAMB_QUESTIONS;
   const purchase = JAMB_PURCHASE;
+  const leaderboard = JAMB_LEADERBOARD;
   const config = state.getConfig();
   let started = false;
 
@@ -42,12 +44,23 @@ const JAMB_APP = (function() {
     unlock.checkUnlock();
     unlock.bindChannelButtons();
     questionsModule.updateSubjectUI();
+    leaderboard.setup();
     points.dailyTopUp();
     questionsModule.loadQuestionBank();
     setupEventListeners();
     JAMB_COLLAPSE.setupCollapsibleCards();
     purchase.setupBuyPointsUI();
     purchase.setupSendPointsUI();
+    registerServiceWorker();
+  }
+
+  // Enables install-to-home-screen on Android. Safe no-op where unsupported.
+  function registerServiceWorker() {
+    if (!import.meta.env || !import.meta.env.PROD) return;
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    window.addEventListener('load', function() {
+      navigator.serviceWorker.register('/sw.js').catch(function() {});
+    });
   }
 
   function setupEventListeners() {
@@ -73,6 +86,43 @@ const JAMB_APP = (function() {
     setupTelegramBonus();
     setupShareButtons();
     setupModal();
+    setupBottomNav();
+  }
+
+  // Highlight the tab that matches the section currently in view.
+  function setupBottomNav() {
+    const nav = document.querySelector('.app-nav');
+    if (!nav) return;
+
+    const items = Array.prototype.slice.call(nav.querySelectorAll('.app-nav-item'));
+    if (!items.length) return;
+
+    function activate(id) {
+      items.forEach(function(item) {
+        item.classList.toggle('active', item.getAttribute('data-nav') === id);
+      });
+    }
+
+    items.forEach(function(item) {
+      item.addEventListener('click', function() {
+        activate(item.getAttribute('data-nav'));
+      });
+    });
+
+    function update() {
+      const probe = window.innerHeight * 0.35;
+      let current = 'top';
+      items.forEach(function(item) {
+        const el = document.getElementById(item.getAttribute('data-nav'));
+        if (el && el.getBoundingClientRect().top <= probe) {
+          current = item.getAttribute('data-nav');
+        }
+      });
+      activate(current);
+    }
+
+    window.addEventListener('scroll', update, { passive: true });
+    update();
   }
 
   function onStartQuiz() {

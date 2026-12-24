@@ -2,9 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>JAMB Quiz · Newton</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#4f46e5">
+  <meta name="description" content="JambLab — practice JAMB UTME questions, track your scores and earn study points.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="JambLab">
+  <title>JambLab · JAMB UTME Practice</title>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
@@ -16,7 +24,7 @@
 <div class="app" id="app">
 
   <div id="mainScreen">
-    <header class="brand-header">
+    <header class="brand-header" id="top">
       <div class="brand-left">
         <div class="brand-crest">
           <img src="assets/jamb-crest.png" alt="JAMB Crest" onerror="this.style.display='none'">
@@ -26,19 +34,26 @@
           <div class="brand-tag">UTME Prep · 2026/2027</div>
         </div>
       </div>
-      <div class="points-badge" id="pointsBadge"><i class="fas fa-star"></i> <span id="pointsValue">0</span> pts</div>
+      <div class="points-badge" id="pointsBadge"><i class="fas fa-bolt"></i> <span id="pointsValue">0</span> pts</div>
     </header>
 
     <div class="card points-card">
-      <div class="card-title"><i class="fas fa-coins"></i> Your points balance</div>
+      <div class="points-card-top">
+        <div class="card-title"><i class="fas fa-wallet"></i> Your points balance</div>
+        <span class="points-chip"><i class="fas fa-star"></i> Study wallet</span>
+      </div>
       <div class="points-balance">
-        <div>
-          <div class="points-amount" id="pointsBig">0</div>
-          <div class="text-small">Earned: <strong id="pointsEarned">0</strong> · Spent: <strong id="pointsSpent">0</strong></div>
+        <div class="points-main">
+          <div class="points-amount"><span id="pointsBig">0</span><span class="points-unit">pts</span></div>
+          <div class="points-meta">
+            <span class="meta-pill"><i class="fas fa-arrow-up"></i> Earned <strong id="pointsEarned">0</strong></span>
+            <span class="meta-pill"><i class="fas fa-arrow-down"></i> Spent <strong id="pointsSpent">0</strong></span>
+          </div>
         </div>
-        <div style="text-align: right;">
-          <div class="text-small">Each subject = <strong>−5 pts</strong> · Share to earn</div>
-          <div class="text-small">20 questions · 25 mins</div>
+        <div class="points-rules">
+          <span>Each subject <strong>−5 pts</strong></span>
+          <span>20 questions · 25 mins</span>
+          <span>Share to earn points</span>
         </div>
       </div>
     </div>
@@ -48,9 +63,8 @@
       <div class="bonus-grid">
         <!-- UPDATED CHANNEL 1 LINK HERE -->
         <a href="https://whatsapp.com/channel/0029VbCwT4KAojYzRNFvpT1h" data-channel-id="0029VbCwT4KAojYzRNFvpT1h" data-channel-num="1" target="_blank" rel="noopener noreferrer" class="btn-whatsapp channel-btn" id="channel1Btn"><i class="fab fa-whatsapp"></i> Join WhatsApp Channel 1</a>
-        
-        <a href="https://whatsapp.com/channel/0029VbCY2pvGOj9k8pFXod0o" data-channel-id="0029VbCY2pvGOj9k8pFXod0o" data-channel-num="2" target="_blank" rel="noopener noreferrer" class="btn-whatsapp channel-btn" id="channel2Btn" style="background: #128C7E; box-shadow: 0 6px 14px rgba(18, 140, 126, 0.25);"><i class="fab fa-whatsapp"></i> Join WhatsApp Channel 2</a>
-        <div style="margin: 8px 0 2px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center;">
+        <a href="https://whatsapp.com/channel/0029VbCY2pvGOj9k8pFXod0o" data-channel-id="0029VbCY2pvGOj9k8pFXod0o" data-channel-num="2" target="_blank" rel="noopener noreferrer" class="btn-whatsapp channel-btn channel-btn-alt" id="channel2Btn"><i class="fab fa-whatsapp"></i> Join WhatsApp Channel 2</a>
+        <div class="unlock-status-row">
           <span class="badge-unlocked" id="unlockStatus" style="background: #8fabbc;"><i class="fas fa-lock"></i> locked</span>
           <span class="text-small" id="unlockCaption">join both WhatsApp channels daily to start</span>
         </div>
@@ -58,9 +72,9 @@
       </div>
     </div>
 
-    <div class="card" style="margin-top: 0.2rem;">
+    <div class="card subject-card" id="subjects">
       <div class="card-title"><i class="fas fa-book-open"></i> Choose subjects · JAMB syllabus</div>
-      <p class="text-small" style="margin-bottom: 8px;"><i class="fas fa-info-circle"></i> Select up to <strong>4 subjects</strong>. Each subject costs <strong>5 points</strong>. Quiz = 20 questions (shared equally).</p>
+      <p class="text-small card-hint"><i class="fas fa-info-circle"></i> Select up to <strong>4 subjects</strong>. Each subject costs <strong>5 points</strong>. Quiz = 20 questions (shared equally).</p>
       <div class="subject-grid" id="subjectGrid" aria-busy="true">
         <div class="subject-skel" aria-hidden="true"></div>
         <div class="subject-skel" aria-hidden="true"></div>
@@ -73,44 +87,72 @@
       </div>
       <div id="subjectLoading" class="text-small" style="text-align: center; padding: 1rem;"><span class="spinner" aria-hidden="true"></span> <span id="subjectLoadingText">Loading subjects…</span></div>
       <div class="subject-info">
-        <span>Selected: <strong id="selectedCount">0</strong> / 4</span>
-        <span>Cost: <strong id="quizCost">0</strong> pts</span>
+        <span><i class="fas fa-check-circle"></i> Selected: <strong id="selectedCount">0</strong> / 4</span>
+        <span><i class="fas fa-coins"></i> Cost: <strong id="quizCost">0</strong> pts</span>
       </div>
       <div id="bestScoresInfo"></div>
     </div>
 
     <div class="start-wrap">
       <button class="btn-block" id="showMoreSubjectsBtn" style="display: none;"><i class="fas fa-plus"></i> Show more subjects</button>
-      <p class="text-small" style="text-align: center; margin-top: 8px; margin-bottom: 12px;"><i class="fas fa-info-circle"></i> 20 questions · 25 mins · shuffled from full question bank</p>
+      <p class="text-small start-note"><i class="fas fa-info-circle"></i> 20 questions · 25 mins · shuffled from full question bank</p>
       <button class="btn-block btn-primary" id="startQuizBtn" disabled><i class="fas fa-play"></i> Select at least 1 subject</button>
     </div>
 
-    <div class="referral-card">
+    <!-- WEEKLY RANKING -->
+    <section class="card leaderboard-card" id="ranking" aria-labelledby="lbTitle">
+      <div class="lb-head">
+        <div class="card-title" id="lbTitle"><i class="fas fa-trophy"></i> Weekly Ranking</div>
+        <span class="lb-reset" id="lbReset">Resets weekly</span>
+      </div>
+      <p class="text-small lb-intro">Your average quiz score this week decides your position on the board.</p>
+
+      <div class="lb-prizes" aria-label="Weekly prizes">
+        <span class="lb-prize rank-1"><i class="fas fa-crown"></i><strong>1st</strong> +15 pts</span>
+        <span class="lb-prize rank-2"><i class="fas fa-medal"></i><strong>2nd</strong> +10 pts</span>
+        <span class="lb-prize rank-3"><i class="fas fa-medal"></i><strong>3rd</strong> +5 pts</span>
+      </div>
+
+      <div class="lb-mode" id="lbMode" hidden><i class="fas fa-flask"></i> Local preview · demo players</div>
+      <div class="lb-reward" id="lbReward" hidden></div>
+
+      <div class="lb-me is-empty" id="lbMe">
+        <div class="lb-empty-icon"><i class="fas fa-trophy"></i></div>
+        <div class="lb-me-title">Take a quiz to enter this week's ranking</div>
+        <div class="lb-me-sub">Your average quiz score this week decides your position.</div>
+      </div>
+
+      <div class="lb-board" id="lbBoard"></div>
+      <button class="lb-toggle" id="lbToggle" type="button" style="display:none;"></button>
+      <p class="text-small lb-note" id="lbNote">Ranked by average quiz score this week. Top 3 at week's end earn 15 / 10 / 5 pts automatically.</p>
+    </section>
+
+    <div class="referral-card" id="earn">
       <div class="card-title"><i class="fas fa-user-plus"></i> Refer a friend · earn +10 pts</div>
       <p class="text-small" style="margin-bottom: 4px;">Share your unique link. When a friend opens it, you earn <strong>+10 points</strong>.</p>
       <div class="referral-row">
         <input type="text" class="referral-input" id="referralLink" readonly>
         <button class="btn-copy" id="copyRefBtn" type="button"><i class="fas fa-copy"></i> Copy</button>
       </div>
-      <div style="margin-top: 8px; display: flex; justify-content: center;">
+      <div class="share-ref-wrap">
         <a class="share-btn" id="shareRefBtn" target="_blank" rel="noopener noreferrer" style="background: #25D366; color: white; border: none;"><i class="fab fa-whatsapp"></i> Share referral on WhatsApp</a>
       </div>
       <div class="text-small" style="margin-top: 8px;"><i class="fas fa-info-circle"></i> Referred friends: <strong id="refCount">0</strong></div>
     </div>
 
     <div class="share-section">
-      <div style="display: flex; align-items: center; gap: 8px; font-weight: 600; color: #1d3b4f;"><i class="fas fa-share-alt" style="color: #2a7f9f;"></i> Share to earn 10 pts each (daily)</div>
+      <div class="section-heading"><i class="fas fa-share-alt"></i> Share to earn 10 pts each (daily)</div>
       <div class="share-row">
         <a class="share-btn" id="shareFriendsBtn" href="https://api.whatsapp.com/send?text=🎓%20*JAMB%20Questions*%20Join%20me%20on%20JAMB%20Quiz%20builder!%0Ahttps://jamb-lab.netlify.app%0A%0AJoin%20our%20tutorial%20class%20👇%0Ahttps://whatsapp.com/channel/0029VbD2bkWLNSZwxGpz2k0x" target="_blank" rel="noopener noreferrer"><i class="fab fa-whatsapp" style="color: #25D366;"></i> Friends</a>
-        <a class="share-btn" id="shareGroupsBtn" href="https://api.whatsapp.com/send?text=📚%20*JAMB%20daily%20drills*%20Join%20our%20WhatsApp%20channel%20for%20UTME%20prep!%20https://whatsapp.com/channel/0029VbCJXuCDeON8S6aCk43B" target="_blank" rel="noopener noreferrer"><i class="fas fa-users" style="color: #2a7f9f;"></i> Groups</a>
-        <a class="share-btn" id="shareClassBtn" href="https://api.whatsapp.com/send?text=👨‍🎓%20*Classmates*%20let's%20practice%20JAMB%20together!%20https://whatsapp.com/channel/0029VbCY2pvGOj9k8pFXod0o" target="_blank" rel="noopener noreferrer"><i class="fas fa-user-graduate"></i> Class</a>
+        <a class="share-btn" id="shareGroupsBtn" href="https://api.whatsapp.com/send?text=📚%20*JAMB%20daily%20drills*%20Join%20our%20WhatsApp%20channel%20for%20UTME%20prep!%20https://whatsapp.com/channel/0029VbCJXuCDeON8S6aCk43B" target="_blank" rel="noopener noreferrer"><i class="fas fa-users" style="color: #4f46e5;"></i> Groups</a>
+        <a class="share-btn" id="shareClassBtn" href="https://api.whatsapp.com/send?text=👨‍🎓%20*Classmates*%20let's%20practice%20JAMB%20together!%20https://whatsapp.com/channel/0029VbCY2pvGOj9k8pFXod0o" target="_blank" rel="noopener noreferrer"><i class="fas fa-user-graduate" style="color: #7c3aed;"></i> Class</a>
       </div>
-      <p class="text-small" style="margin: 6px 0 0; text-align: center;">Each share = +10 pts · Resets every day</p>
+      <p class="text-small share-footnote">Each share = +10 pts · Resets every day</p>
     </div>
 
     <div class="card bonus-channels collapsible-card" data-collapsible>
       <button class="card-title card-toggle" type="button" aria-expanded="false" aria-controls="bonusChannelsBody">
-        <i class="fas fa-gift" style="color: #0284c7;"></i>
+        <span class="toggle-icon"><i class="fas fa-gift"></i></span>
         <span class="card-toggle-label">More channels · earn bonus points</span>
         <i class="fas fa-chevron-down card-toggle-chevron" aria-hidden="true"></i>
       </button>
@@ -118,14 +160,14 @@
       <p class="text-small" style="margin-bottom: 10px;"><strong>Join AND share</strong> these channels to your friends — invite them so everyone can participate and earn together. Points rewarded once.</p>
       <div class="bonus-grid" id="bonusChannelsGrid">
         <a href="https://t.me/jambvip" target="_blank" rel="noopener noreferrer" class="btn-whatsapp btn-telegram bonus-channel-item" id="tgChannelBtn"><i class="fab fa-telegram"></i> Join JAMB Telegram (+15 pts)</a>
-        <a href="https://whatsapp.com/channel/0029Vb8Fm3hH5JM3KEspIR04" data-channel-id="0029Vb8Fm3hH5JM3KEspIR04" data-bonus-key="waec_tutorial" data-bonus-amount="10" data-bonus-row="bonusRowWaec" data-bonus-btn="waecChannelBtn" target="_blank" rel="noopener noreferrer" class="btn-whatsapp channel-btn bonus-channel-item" id="waecChannelBtn" style="background: #16a34a; box-shadow: 0 6px 14px rgba(22, 163, 74, 0.25);"><i class="fab fa-whatsapp"></i> Join WAEC Tutorial Channel (+10 pts)</a>
-        <a href="https://whatsapp.com/channel/0029Vb8Whka2P59oetvhwN3B" data-channel-id="0029Vb8Whka2P59oetvhwN3B" data-bonus-key="jamb_tutorial" data-bonus-amount="10" data-bonus-row="bonusRowJambTut" data-bonus-btn="jambTutChannelBtn" target="_blank" rel="noopener noreferrer" class="btn-whatsapp channel-btn bonus-channel-item" id="jambTutChannelBtn" style="background: #0e7490; box-shadow: 0 6px 14px rgba(14, 116, 144, 0.25);"><i class="fab fa-whatsapp"></i> Join JAMB Tutorial Channel (+10 pts)</a>
-        <a href="https://whatsapp.com/channel/0029Vb8TtA8EVccNvTRmUI2u" data-channel-id="0029Vb8TtA8EVccNvTRmUI2u" data-bonus-key="jamb_vip" data-bonus-amount="15" data-bonus-row="bonusRowVip" data-bonus-btn="jambVipChannelBtn" target="_blank" rel="noopener noreferrer" class="btn-whatsapp channel-btn bonus-channel-item" id="jambVipChannelBtn" style="background: #7c3aed; box-shadow: 0 6px 14px rgba(124, 58, 237, 0.3);"><i class="fab fa-whatsapp"></i> Join JAMB VIP Channel (+15 pts)</a>
-        <a href="https://whatsapp.com/channel/0029Vb8HCZE6rsR1fthNok1P" data-channel-id="0029Vb8HCZE6rsR1fthNok1P" data-bonus-key="jamb_class_lesson" data-bonus-amount="10" data-bonus-row="bonusRowJambClass" data-bonus-btn="jambClassChannelBtn" target="_blank" rel="noopener noreferrer" class="btn-whatsapp channel-btn bonus-channel-item" id="jambClassChannelBtn" style="background: #0891b2; box-shadow: 0 6px 14px rgba(8, 145, 178, 0.3);"><i class="fab fa-whatsapp"></i> Join JAMB Class &amp; Lesson (+10 pts)</a>
-        <a href="https://whatsapp.com/channel/0029VbChCYxEwEk2d3yXn02X" data-channel-id="0029VbChCYxEwEk2d3yXn02X" data-bonus-key="waec_vvip" data-bonus-amount="15" data-bonus-row="bonusRowWaecVvip" data-bonus-btn="waecVvipChannelBtn" target="_blank" rel="noopener noreferrer" class="btn-whatsapp channel-btn bonus-channel-item" id="waecVvipChannelBtn" style="background: #dc2626; box-shadow: 0 6px 14px rgba(220, 38, 38, 0.3);"><i class="fab fa-whatsapp"></i> Join WAEC VVIP Channel (+15 pts)</a>
+        <a href="https://whatsapp.com/channel/0029Vb8Fm3hH5JM3KEspIR04" data-channel-id="0029Vb8Fm3hH5JM3KEspIR04" data-bonus-key="waec_tutorial" data-bonus-amount="10" data-bonus-row="bonusRowWaec" data-bonus-btn="waecChannelBtn" target="_blank" rel="noopener noreferrer" class="btn-whatsapp channel-btn bonus-channel-item" id="waecChannelBtn"><i class="fab fa-whatsapp"></i> Join WAEC Tutorial Channel (+10 pts)</a>
+        <a href="https://whatsapp.com/channel/0029Vb8Whka2P59oetvhwN3B" data-channel-id="0029Vb8Whka2P59oetvhwN3B" data-bonus-key="jamb_tutorial" data-bonus-amount="10" data-bonus-row="bonusRowJambTut" data-bonus-btn="jambTutChannelBtn" target="_blank" rel="noopener noreferrer" class="btn-whatsapp channel-btn bonus-channel-item" id="jambTutChannelBtn"><i class="fab fa-whatsapp"></i> Join JAMB Tutorial Channel (+10 pts)</a>
+        <a href="https://whatsapp.com/channel/0029Vb8TtA8EVccNvTRmUI2u" data-channel-id="0029Vb8TtA8EVccNvTRmUI2u" data-bonus-key="jamb_vip" data-bonus-amount="15" data-bonus-row="bonusRowVip" data-bonus-btn="jambVipChannelBtn" target="_blank" rel="noopener noreferrer" class="btn-whatsapp channel-btn bonus-channel-item" id="jambVipChannelBtn"><i class="fab fa-whatsapp"></i> Join JAMB VIP Channel (+15 pts)</a>
+        <a href="https://whatsapp.com/channel/0029Vb8HCZE6rsR1fthNok1P" data-channel-id="0029Vb8HCZE6rsR1fthNok1P" data-bonus-key="jamb_class_lesson" data-bonus-amount="10" data-bonus-row="bonusRowJambClass" data-bonus-btn="jambClassChannelBtn" target="_blank" rel="noopener noreferrer" class="btn-whatsapp channel-btn bonus-channel-item" id="jambClassChannelBtn"><i class="fab fa-whatsapp"></i> Join JAMB Class &amp; Lesson (+10 pts)</a>
+        <a href="https://whatsapp.com/channel/0029VbChCYxEwEk2d3yXn02X" data-channel-id="0029VbChCYxEwEk2d3yXn02X" data-bonus-key="waec_vvip" data-bonus-amount="15" data-bonus-row="bonusRowWaecVvip" data-bonus-btn="waecVvipChannelBtn" target="_blank" rel="noopener noreferrer" class="btn-whatsapp channel-btn bonus-channel-item" id="waecVvipChannelBtn"><i class="fab fa-whatsapp"></i> Join WAEC VVIP Channel (+15 pts)</a>
       </div>
 
-      <div class="bonus-grid" style="margin-top: 12px;">
+      <div class="bonus-grid bonus-rewards" style="margin-top: 12px;">
         <div class="bonus-row" id="bonusRowTg"><i class="fas fa-paper-plane"></i> 15 pts for JAMB Telegram</div>
         <div class="bonus-row" id="bonusRowWaec"><i class="fas fa-graduation-cap"></i> 10 pts for WAEC Tutorial</div>
         <div class="bonus-row" id="bonusRowJambTut"><i class="fas fa-chalkboard-teacher"></i> 10 pts for JAMB Tutorial</div>
@@ -133,8 +175,8 @@
         <div class="bonus-row" id="bonusRowJambClass"><i class="fas fa-chalkboard"></i> 10 pts for JAMB Class &amp; Lesson</div>
         <div class="bonus-row" id="bonusRowWaecVvip"><i class="fas fa-star"></i> 15 pts for WAEC VVIP Channel</div>
       </div>
-      <p class="text-small" style="margin-top: 12px; text-align: center; background: #fef3c7; padding: 0.5rem; border-radius: 30px;">
-        <i class="fas fa-share-alt" style="color: #f59e0b;"></i> <strong>Remember:</strong> Join and share these channels with friends!
+      <p class="text-small remember-note">
+        <i class="fas fa-share-alt"></i> <strong>Remember:</strong> Join and share these channels with friends!
       </p>
       </div>
     </div>
@@ -142,7 +184,7 @@
     <!-- BUY POINTS -->
     <div class="buy-card collapsible-card" data-collapsible>
       <button class="card-title card-toggle" type="button" aria-expanded="false" aria-controls="buyPointsBody">
-        <i class="fas fa-shopping-cart"></i>
+        <span class="toggle-icon"><i class="fas fa-shopping-cart"></i></span>
         <span class="card-toggle-label">Buy Points · <span style="color:#059669;">+10% bonus on every purchase</span></span>
         <i class="fas fa-chevron-down card-toggle-chevron" aria-hidden="true"></i>
       </button>
@@ -185,8 +227,8 @@
       </div>
       <div class="custom-bonus-note" id="customBonusNote"></div>
 
-      <div style="background: white; border-radius: 1rem; padding: 0.8rem 1rem; margin-top: 12px; border: 1px solid #a7f3d0;">
-        <div style="font-weight: 700; color: #065f46; font-size: 0.85rem; margin-bottom: 4px;"><i class="fas fa-key"></i> Have an activation PIN?</div>
+      <div class="pin-box">
+        <div class="pin-title"><i class="fas fa-key"></i> Have an activation PIN?</div>
         <div class="pin-row">
           <input type="text" class="pin-input" id="pinInput" placeholder="JAMB-XXXX-100">
           <button class="btn-activate" id="activatePinBtn" type="button"><i class="fas fa-unlock"></i> Activate</button>
@@ -194,7 +236,7 @@
         <div class="text-small" style="margin-top: 6px;">PINs are single-use and tied to a specific amount.</div>
       </div>
 
-      <div style="margin-top: 12px;">
+      <div class="buy-help">
         <div class="text-small" style="margin-bottom: 6px;"><strong>Payment issues?</strong> Message us:</div>
         <div class="contact-buttons">
           <a href="https://wa.me/2347048135078?text=I%20need%20help%20with%20points%20purchase%20on%20JAMBLab" target="_blank" rel="noopener noreferrer" class="wa"><i class="fab fa-whatsapp"></i> WhatsApp: +234 704 813 5078</a>
@@ -207,7 +249,7 @@
     <!-- SEND POINTS -->
     <div class="send-card collapsible-card" data-collapsible>
       <button class="card-title card-toggle" type="button" aria-expanded="false" aria-controls="sendPointsBody">
-        <i class="fas fa-paper-plane" style="color: #7c3aed;"></i>
+        <span class="toggle-icon"><i class="fas fa-paper-plane"></i></span>
         <span class="card-toggle-label">Send Points to a Friend</span>
         <i class="fas fa-chevron-down card-toggle-chevron" aria-hidden="true"></i>
       </button>
@@ -229,7 +271,7 @@
       <div class="send-note" id="sendNote"></div>
 
       <div class="claim-box">
-        <div style="font-weight: 700; color: #7c3aed; font-size: 0.85rem; margin-bottom: 4px;">
+        <div class="claim-title">
           <i class="fas fa-gift"></i> Received a code from a friend?
         </div>
         <div class="send-row" style="margin-top: 6px;">
@@ -243,9 +285,9 @@
     <!-- SELL POINTS (coming soon) -->
     <div class="sell-card collapsible-card" data-collapsible>
       <button class="card-title card-toggle" type="button" aria-expanded="false" aria-controls="sellPointsBody">
-        <i class="fas fa-hand-holding-usd"></i>
+        <span class="toggle-icon"><i class="fas fa-hand-holding-usd"></i></span>
         <span class="card-toggle-label">Sell Points for Cash</span>
-        <span style="font-size:0.7rem;background:#9ca3af;color:white;padding:2px 8px;border-radius:20px;">Coming soon</span>
+        <span class="soon-pill">Coming soon</span>
         <i class="fas fa-chevron-down card-toggle-chevron" aria-hidden="true"></i>
       </button>
       <div class="card-body" id="sellPointsBody">
@@ -253,8 +295,8 @@
       </div>
     </div>
 
-    <div class="contact-card">
-      <div class="contact-title"><i class="fas fa-headset" style="color: #1a5f7a;"></i> JAMB main exam assistance</div>
+    <div class="contact-card" id="help">
+      <div class="contact-title"><i class="fas fa-headset"></i> JAMB main exam assistance</div>
       <div class="contact-subtitle">FOR FULL EXAM GUIDE, PREPARATIONS &amp; ASSISTANCE</div>
       <div class="contact-buttons">
         <a href="https://wa.me/message/WHTP63YEENQ4C1" target="_blank" rel="noopener noreferrer" class="wa"><i class="fab fa-whatsapp"></i> Chat on WhatsApp</a>
@@ -264,10 +306,17 @@
     </div>
 
     <div class="footer-note">
-      <i class="fas fa-check-circle" style="color: #1a7f5a;"></i>
-      JAMB syllabus · Powered by
-      <a href="https://utmelab.com" target="_blank" rel="noopener noreferrer">SUCCESS ACADEMY</a>
+      <span class="footer-brand"><i class="fas fa-bolt"></i> JambLab</span>
+      <span>UTME practice, made simple · 2026/2027</span>
     </div>
+
+    <nav class="app-nav" aria-label="App navigation">
+      <a href="#top" class="app-nav-item active" data-nav="top"><i class="fas fa-home"></i><span>Home</span></a>
+      <a href="#subjects" class="app-nav-item" data-nav="subjects"><i class="fas fa-book-open"></i><span>Subjects</span></a>
+      <a href="#ranking" class="app-nav-item" data-nav="ranking"><i class="fas fa-trophy"></i><span>Ranks</span></a>
+      <a href="#earn" class="app-nav-item" data-nav="earn"><i class="fas fa-gift"></i><span>Earn</span></a>
+      <a href="#help" class="app-nav-item" data-nav="help"><i class="fas fa-headset"></i><span>Help</span></a>
+    </nav>
   </div>
 
   <div class="quiz-screen" id="quizScreen">
@@ -312,7 +361,8 @@
         <div class="stat-lbl">Exam Points</div>
       </div>
     </div>
-    <p class="text-small" style="text-align: center; margin: 8px 0 12px; color: #1a5f7a;"><i class="fas fa-info-circle"></i> Points are only earned from sharing or buying. Share/Buy to get points for your next quiz!</p>
+    <div class="result-rank" id="resultRank" hidden></div>
+    <p class="text-small result-note"><i class="fas fa-info-circle"></i> Points are only earned from sharing or buying. Share/Buy to get points for your next quiz!</p>
     <aside class="sponsor-banner" aria-label="JAMB expo and assistance — Jambmax.com">
       <a class="sponsor-banner-link" href="https://jambmax.com" target="_blank" rel="noopener noreferrer sponsored">
         <span class="sponsor-icon" aria-hidden="true"><i class="fas fa-bolt"></i></span>
@@ -324,7 +374,7 @@
         <span class="sponsor-arrow" aria-hidden="true">↗</span>
       </a>
     </aside>
-    <div id="reviewAccordion" style="margin-top: 1rem; max-height: 300px; overflow-y: auto;"></div>
+    <div id="reviewAccordion" style="margin-top: 1rem;"></div>
     <button class="btn-block" id="showMoreQuestions" type="button"><i class="fas fa-plus"></i> Show more questions</button>
     <button class="btn-block btn-primary" id="restartBtn" type="button"><i class="fas fa-redo"></i> Back to Home</button>
   </div>
@@ -334,13 +384,14 @@
 <div class="toast" id="toast"><i class="fas fa-check-circle"></i> <span id="toastMsg"></span></div>
 
 <div class="modal-overlay" id="unlockModal">
-  <div class="modal">
-    <h3><i class="fas fa-lock" style="color: #f59e0b;"></i> Unlock Quizzes</h3>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="unlockTitle">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="modal-icon"><i class="fas fa-lock"></i></div>
+    <h3 id="unlockTitle">Unlock Quizzes</h3>
     <p>Join <strong>both</strong> WhatsApp channels below to start practicing.</p>
     <!-- UPDATED MODAL CHANNEL 1 LINK HERE -->
     <a href="https://whatsapp.com/channel/0029VbCwT4KAojYzRNFvpT1h" data-channel-id="0029VbCwT4KAojYzRNFvpT1h" data-channel-num="1" target="_blank" rel="noopener noreferrer" class="btn-whatsapp channel-btn" id="modalChannel1Btn"><i class="fab fa-whatsapp"></i> Join WhatsApp Channel 1</a>
-    
-    <a href="https://whatsapp.com/channel/0029VbCY2pvGOj9k8pFXod0o" data-channel-id="0029VbCY2pvGOj9k8pFXod0o" data-channel-num="2" target="_blank" rel="noopener noreferrer" class="btn-whatsapp channel-btn" id="modalChannel2Btn" style="background: #128C7E;"><i class="fab fa-whatsapp"></i> Join WhatsApp Channel 2</a>
+    <a href="https://whatsapp.com/channel/0029VbCY2pvGOj9k8pFXod0o" data-channel-id="0029VbCY2pvGOj9k8pFXod0o" data-channel-num="2" target="_blank" rel="noopener noreferrer" class="btn-whatsapp channel-btn channel-btn-alt" id="modalChannel2Btn"><i class="fab fa-whatsapp"></i> Join WhatsApp Channel 2</a>
     <div class="unlock-progress" id="modalUnlockProgress">Joined: 0 / 2 channels</div>
     <div class="modal-actions">
       <button class="btn-block btn-primary" id="modalProceedBtn" type="button" disabled><i class="fas fa-lock"></i> Join both channels to proceed</button>
