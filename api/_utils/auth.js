@@ -8,8 +8,13 @@ const COOKIE_NAME = 'jamb_admin_session';
 const SESSION_HOURS = 24;
 
 function getSecret() {
-  // Never sign admin sessions with a predictable fallback secret.
-  return process.env.SESSION_SECRET || '';
+  const explicit = process.env.SESSION_SECRET || '';
+  if (explicit) return explicit;
+  const password = process.env.ADMIN_PASSWORD || '';
+  if (!password) return '';
+  // SESSION_SECRET is optional: derive a stable signing key from the admin
+  // password so deployments that only set ADMIN_PASSWORD still work.
+  return crypto.createHash('sha256').update('jamblab-admin-session:' + password).digest('hex');
 }
 
 function sign(data) {

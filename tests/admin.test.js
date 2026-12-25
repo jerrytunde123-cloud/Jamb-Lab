@@ -133,6 +133,25 @@ describe('admin auth + merged API', function() {
     expect(denied.statusCode).toBe(401);
   });
 
+  it('works with only ADMIN_PASSWORD and reports a clear error when it is missing', async function() {
+    vi.stubEnv('SESSION_SECRET', '');
+    const ok = createRes();
+    await login({ method: 'POST', headers: {}, body: { password: 'test-secret-pw' } }, ok);
+    expect(ok.statusCode).toBe(200);
+    expect(ok.body.success).toBe(true);
+    const cookie = cookieFrom(ok);
+    const verified = createRes();
+    await verify({ method: 'GET', headers: { cookie } }, verified);
+    expect(verified.statusCode).toBe(200);
+    expect(verified.body.valid).toBe(true);
+
+    vi.stubEnv('ADMIN_PASSWORD', '');
+    const missing = createRes();
+    await login({ method: 'POST', headers: {}, body: { password: 'anything' } }, missing);
+    expect(missing.statusCode).toBe(500);
+    expect(missing.body.message).toContain('ADMIN_PASSWORD');
+  });
+
   it('dispatches /api/admin/* through a single catch-all function', async function() {
     const loginRes = createRes();
     await router({

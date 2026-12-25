@@ -34,8 +34,8 @@ Set these server-side env vars on Vercel:
 
 | Variable | Purpose |
 | --- | --- |
-| `ADMIN_PASSWORD` | Password for `/admin` login |
-| `SESSION_SECRET` | Long random string used to sign the admin session cookie |
+| `ADMIN_PASSWORD` | Required. Password for `/admin` login |
+| `SESSION_SECRET` | Optional (recommended): long random string used to sign the admin session cookie; derived from `ADMIN_PASSWORD` if omitted |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Upstash Redis / Vercel KV (admin data, PINs, weekly ranking) |
 | `PIN_ADMIN_SECRET` | Optional legacy header secret still accepted by `/api/admin/pins` |
 
@@ -97,9 +97,10 @@ In the Vercel project settings, confirm:
 - Build Command: `npm run build`
 - Output Directory: `dist`
 
-Set `VITE_UTMELAB_API_KEY`, `ADMIN_PASSWORD`, `SESSION_SECRET`,
-`KV_REST_API_URL` and `KV_REST_API_TOKEN` in the project's Environment
-Variables.
+Set `VITE_UTMELAB_API_KEY`, `ADMIN_PASSWORD`, `KV_REST_API_URL` and
+`KV_REST_API_TOKEN` (and optionally `SESSION_SECRET`) in the project's
+Environment Variables — scoped to **Production** — then trigger a redeploy;
+env changes only take effect on the next deployment.
 
 ## Layout
 

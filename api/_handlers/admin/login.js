@@ -9,10 +9,10 @@ module.exports = async function handler(req, res) {
   auth.noStore(res);
   if (req.method !== 'POST') return res.status(405).json({ success: false, message: 'Method not allowed' });
 
-  if (!process.env.ADMIN_PASSWORD || !process.env.SESSION_SECRET) {
+  if (!process.env.ADMIN_PASSWORD) {
     return res.status(500).json({
       success: false,
-      message: 'Admin panel not configured (set ADMIN_PASSWORD and SESSION_SECRET)'
+      message: 'Admin panel not configured: ADMIN_PASSWORD is missing (set it in Vercel Environment Variables, then redeploy)'
     });
   }
 
