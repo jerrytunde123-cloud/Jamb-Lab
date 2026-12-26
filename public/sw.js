@@ -2,7 +2,7 @@
    the shell available on flaky connections. API, CDN and analytics requests
    are never intercepted. */
 
-const CACHE = 'jamblab-shell-v2';
+const CACHE = 'jamblab-shell-v3';
 const SHELL = ['/', '/manifest.webmanifest', '/assets/icon-192.png', '/assets/icon-512.png'];
 
 self.addEventListener('install', function(event) {
@@ -38,8 +38,12 @@ self.addEventListener('fetch', function(event) {
     event.respondWith(
       fetch(req)
         .then(function(res) {
-          const copy = res.clone();
-          caches.open(CACHE).then(function(cache) { cache.put('/', copy); });
+          // Only the app shell at "/" belongs in the "/" cache slot — other
+          // pages (/admin, /share, …) must not overwrite it.
+          if (url.pathname === '/') {
+            const copy = res.clone();
+            caches.open(CACHE).then(function(cache) { cache.put('/', copy); });
+          }
           return res;
         })
         .catch(function() {

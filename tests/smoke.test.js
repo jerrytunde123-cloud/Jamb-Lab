@@ -100,6 +100,8 @@ function visitChannelAndReturn() {
 }
 
 describe('app smoke', function() {
+  let bootPingBody = null;
+
   beforeAll(function() {
     vi.stubEnv('VITE_UTMELAB_API_KEY', 'sk_test');
     localStorage.clear();
@@ -107,15 +109,27 @@ describe('app smoke', function() {
     // starts from 0 points (daily top-up has its own unit tests).
     JAMB_UTILS.markToday('topup');
     JAMB_APP.init();
+    const pingCall = fetchMock.mock.calls.filter(function(call) {
+      return String(call[0]) === '/api/ping';
+    })[0];
+    bootPingBody = pingCall ? JSON.parse(pingCall[1].body) : null;
     return JAMB_QUESTIONS.loadQuestionBank();
   });
 
   it('loads required home, quiz, result and modal markup', function() {
     ['mainScreen', 'quizScreen', 'resultScreen', 'unlockModal', 'startQuizBtn',
-      'subjectGrid', 'channel1Btn', 'channel2Btn', 'nextBtn', 'submitBtn',
-      'reviewAccordion', 'referralLink'].forEach(function(id) {
+      'subjectGrid', 'channel1Btn', 'channel2Btn', 'modalShareBtn', 'homeShareGateBtn',
+      'nextBtn', 'submitBtn', 'reviewAccordion', 'referralLink'].forEach(function(id) {
       expect(document.getElementById(id)).not.toBeNull();
     });
+  });
+
+  it('sends the real visitor ID with the traffic ping on first load', function() {
+    const uid = localStorage.getItem('jamb_uid');
+    expect(uid).toBeTruthy();
+    expect(bootPingBody).toBeTruthy();
+    expect(bootPingBody.uid).toBe(uid);
+    expect(bootPingBody.uid).not.toBe('anon');
   });
 
   it('shows the Jambmax.com promo beside the quiz score, before answer review', function() {
@@ -185,12 +199,56 @@ describe('app smoke', function() {
     expect(document.getElementById('modalProceedBtn').disabled).toBe(true);
 
     document.getElementById('modalChannel2Btn').click();
+    await vi.advanceTimersByTimeAsync(1500);
     visitChannelAndReturn();
+    // Both channels joined → unlocked. Sharing with friends is optional and
+    // never blocks the gate or the reward.
     expect(JAMB_STATE.isUnlocked()).toBe(true);
     expect(document.getElementById('modalProceedBtn').disabled).toBe(false);
+    expect(document.getElementById('modalUnlockProgress').textContent).toContain('Both WhatsApp channels joined');
     // Unlock awards the designed bonuses: +5 first-time both-channels
     // bonus and +5 daily check-in — but no exam points.
     expect(JAMB_POINTS.getPoints()).toBe(10);
+  });
+
+  it('shows the promoted Share with Friends on WhatsApp button without bulky copy', async function() {
+    const modalShareBtn = document.getElementById('modalShareBtn');
+    const homeShareBtn = document.getElementById('homeShareGateBtn');
+    expect(modalShareBtn.textContent.trim()).toBe('Share with Friends on WhatsApp');
+    expect(homeShareBtn.textContent.trim()).toBe('Share with Friends on WhatsApp');
+
+    // No multi-line promo blob around the buttons.
+    expect(document.querySelector('.gate-share-promo')).toBeNull();
+    expect(document.body.textContent).not.toContain('STEP 3 OF 3');
+    expect(document.body.textContent).not.toContain('Not shared yet');
+
+    const shareOpen = vi.spyOn(window, 'open').mockReturnValue({});
+    modalShareBtn.click();
+    // Phone browsers get the WhatsApp app deep link first (the "Open in
+    // WhatsApp" prompt), so the browser fallback does not open immediately.
+    expect(shareOpen).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1300);
+
+    expect(shareOpen).toHaveBeenCalledTimes(1);
+    const shareUrl = shareOpen.mock.calls[0][0];
+    // Fallback is our own /share page, which re-uses the working deep link
+    // with the same text (wa.me's mobile landing page drops the text).
+    expect(shareUrl.indexOf('/share?text=')).toBeGreaterThan(-1);
+    const sharedText = decodeURIComponent(shareUrl.split('/share?text=')[1]);
+    expect(sharedText).toContain('JAMB');
+    expect(sharedText).toContain('WAEC');
+    expect(sharedText.toLowerCase()).toContain('mock exam');
+    expect(sharedText).toContain(window.location.origin);
+
+    // The shared WhatsApp message does not leak bulky marketing copy either.
+    expect(sharedText.length).toBeLessThan(420);
+
+    // On the home box the same button opens the same invite.
+    homeShareBtn.click();
+    await vi.advanceTimersByTimeAsync(1300);
+    expect(shareOpen).toHaveBeenCalledTimes(2);
+    expect(shareOpen.mock.calls[1][0]).toBe(shareUrl);
+    shareOpen.mockRestore();
   });
 
   it('earns points from sharing to start the exam, and uses points upon starting', function() {

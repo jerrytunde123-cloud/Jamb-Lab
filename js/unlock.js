@@ -6,16 +6,21 @@
  *   2. Bonus channels (data-bonus-key="...") → one-time bonus points
  *
  * Rewards logic:
- *   - First-time both compulsory channels joined → +5 pts (once ever)
- *   - Every NEW DAY both compulsory channels joined → +5 pts daily check-in
+ *   - First time both compulsory channels are joined → +5 pts (once ever)
+ *   - Every NEW DAY both compulsory channels are joined → +5 pts daily check-in
  *   - Bonus channels → one-time point rewards
  *
- * Unlock gate flow:
+ * Unlock gate flow (2 compulsory steps, reset daily):
+ *   1 & 2. Join both WhatsApp channels.
  *   Tap a channel → the app prompt opens (or is cancelled) → the channel
- *   page opens → the user comes back → the gate is still open with that
- *   channel marked joined. Joining the second channel enables Continue.
- *   A channel is only marked when the user actually returns to the gate,
- *   never on a blind timer.
+ *   page opens → the user comes back → that channel is marked joined. Only
+ *   when both channels are joined does the gate unlock. A channel is only
+ *   marked when the user actually returns to the gate, never on a blind
+ *   timer.
+ *
+ * A promoted "Share with Friends on WhatsApp" button (home box + modal)
+ * opens WhatsApp with a catchy JAMB/WAEC mock-exam invite. Sharing is
+ * encouraged but optional — it never blocks unlocking or starting a quiz.
  */
 
 import JAMB_STATE from './state.js';
@@ -114,6 +119,94 @@ const JAMB_UNLOCK = (function() {
     checkUnlock();
     updateModalUI();
     utils.showToast('✅ Channel ' + which + ' marked as joined!', 'green');
+  }
+
+  // ============ PROMOTED SHARE WITH FRIENDS ON WHATSAPP ============
+  // Optional invitation shortcut — never part of the unlock requirement.
+
+  function shareOrigin() {
+    let origin = '';
+    try { origin = window.location.origin || ''; } catch (err) { origin = ''; }
+    if (!origin || origin === 'null') origin = 'https://jamb-lab.vercel.app';
+    return origin;
+  }
+
+  // Catchy JAMB/WAEC invite opened in WhatsApp. The link points at whatever
+  // origin the app is served from, so it works on every deployment.
+  function buildShareMessage() {
+    return [
+      '🎓 *JAMB & WAEC 2026 FREE Practice!* 🔥',
+      '',
+      'Want to pass JAMB/UTME and WAEC with flying colours? 💯',
+      'Join me on JAMB Lab and:',
+      '✅ Practice real exam-style JAMB & WAEC questions',
+      '✅ Take timed mock exams with instant scores',
+      '✅ Climb the weekly ranking and win prize points 🏆',
+      '',
+      '👉 Start your free practice now: ' + shareOrigin()
+    ].join('\n');
+  }
+
+  function buildShareUrl() {
+    return 'https://wa.me/?text=' + encodeURIComponent(buildShareMessage());
+  }
+
+  // Mobile fallback page on our own origin. WhatsApp's wa.me landing page on
+  // mobile drops the prefilled text when the user taps "Open in WhatsApp",
+  // so we hand off to /share instead: it shows the invite and its "Open in
+  // WhatsApp" button re-uses the working whatsapp://send?text= deep link.
+  function buildShareFallbackUrl() {
+    return shareOrigin() + '/share?text=' + encodeURIComponent(buildShareMessage());
+  }
+
+  function buildShareAppUrl() {
+    return 'whatsapp://send?text=' + encodeURIComponent(buildShareMessage());
+  }
+
+  /**
+   * Open WhatsApp's share sheet with the invite text pre-filled.
+   *
+   * Same hand-off pattern as the channel buttons: on phones, try the
+   * WhatsApp app deep link first — the browser shows an "Open in WhatsApp"
+   * prompt. If the user cancels that prompt (or WhatsApp is not installed),
+   * the page stays visible and we fall back to our /share browser page,
+   * which keeps the custom invite and offers a working "Open in WhatsApp"
+   * button (the same deep link that just worked) plus copy-to-clipboard.
+   */
+  function openWhatsAppShare() {
+    const appUrl = buildShareAppUrl();
+    const fallbackUrl = buildShareFallbackUrl();
+
+    if (!isMobile()) {
+      openWebChannel(buildShareUrl());
+      return;
+    }
+
+    if (fallbackTimer) {
+      clearTimeout(fallbackTimer);
+      fallbackTimer = null;
+    }
+
+    try {
+      window.location.href = appUrl;
+
+      fallbackTimer = setTimeout(function() {
+        fallbackTimer = null;
+        if (document.visibilityState === 'visible') openWebChannel(fallbackUrl);
+      }, 1200);
+    } catch (err) {
+      openWebChannel(fallbackUrl);
+    }
+  }
+
+  function handleGateShareClick(btn) {
+    if (!btn || btn.dataset.gateShareBound === 'yes') return;
+    btn.dataset.gateShareBound = 'yes';
+
+    btn.addEventListener('click', function(e) {
+      e.preventDefault();
+      openWhatsAppShare();
+    });
   }
 
   // ============ RETURN-FROM-CHANNEL TRACKING ============
@@ -415,6 +508,8 @@ const JAMB_UNLOCK = (function() {
         handleBonusChannelClick(btn);
       }
     });
+
+    document.querySelectorAll('[data-gate-share]').forEach(handleGateShareClick);
   }
 
   // ============ MODAL ============
@@ -443,7 +538,7 @@ const JAMB_UNLOCK = (function() {
     if (!progress || !proceedBtn) return;
 
     const count = joinedCount();
-    if (isFullyUnlocked() || count === 2) {
+    if (isFullyUnlocked()) {
       progress.textContent = 'Both WhatsApp channels joined';
       progress.classList.add('done');
       proceedBtn.disabled = false;
@@ -463,6 +558,12 @@ const JAMB_UNLOCK = (function() {
     bindChannelButtons: bindChannelButtons,
     isChannel1Joined: isWhatsAppJoinedToday,
     isChannel2Joined: isTelegramJoinedToday,
+    joinedCount: joinedCount,
+    isFullyUnlocked: isFullyUnlocked,
+    buildShareMessage: buildShareMessage,
+    buildShareUrl: buildShareUrl,
+    buildShareAppUrl: buildShareAppUrl,
+    buildShareFallbackUrl: buildShareFallbackUrl,
     showUnlockModal: showUnlockModal,
     hideUnlockModal: hideUnlockModal,
     updateModalUI: updateModalUI,

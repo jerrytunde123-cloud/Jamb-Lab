@@ -19,27 +19,47 @@ const ADMIN = (function() {
 
   const LOGIN_URL = '/admin/login';
 
+  async function readJson(r) {
+    try {
+      const data = await r.json();
+      if (data && typeof data === 'object') return data;
+    } catch (e) { /* non-JSON error page (404/500/proxy) */ }
+    return { success: false, message: 'Request failed (' + r.status + ')' };
+  }
+
   async function apiGet(path) {
-    const r = await fetch(path, { credentials: 'same-origin' });
-    if (r.status === 401) { window.location.href = LOGIN_URL; return null; }
-    return r.json();
+    try {
+      const r = await fetch(path, { credentials: 'same-origin' });
+      if (r.status === 401) { window.location.href = LOGIN_URL; return null; }
+      return await readJson(r);
+    } catch (e) {
+      return { success: false, message: 'Network error' };
+    }
   }
 
   async function apiPost(path, body) {
-    const r = await fetch(path, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'same-origin',
-      body: JSON.stringify(body || {})
-    });
-    if (r.status === 401) { window.location.href = LOGIN_URL; return null; }
-    return r.json();
+    try {
+      const r = await fetch(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify(body || {})
+      });
+      if (r.status === 401) { window.location.href = LOGIN_URL; return null; }
+      return await readJson(r);
+    } catch (e) {
+      return { success: false, message: 'Network error' };
+    }
   }
 
   async function apiDelete(path) {
-    const r = await fetch(path, { method: 'DELETE', credentials: 'same-origin' });
-    if (r.status === 401) { window.location.href = LOGIN_URL; return null; }
-    return r.json();
+    try {
+      const r = await fetch(path, { method: 'DELETE', credentials: 'same-origin' });
+      if (r.status === 401) { window.location.href = LOGIN_URL; return null; }
+      return await readJson(r);
+    } catch (e) {
+      return { success: false, message: 'Network error' };
+    }
   }
 
   async function requireLogin() {

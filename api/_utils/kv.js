@@ -8,10 +8,13 @@
  * Upstash and never touches the memory store.
  */
 
+// Accept both env names used by Vercel's KV/Redis integrations:
+//   - Vercel KV:      KV_REST_API_URL / KV_REST_API_TOKEN
+//   - Upstash Redis:  UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN
 function kvConfig() {
   return {
-    url: process.env.KV_REST_API_URL || '',
-    token: process.env.KV_REST_API_TOKEN || ''
+    url: process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '',
+    token: process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || ''
   };
 }
 
@@ -96,7 +99,7 @@ async function kvCmd(cmd) {
   const { url, token } = kvConfig();
   if (!url || !token) {
     if (process.env.JAMBLAB_DEV_API === '1') return memoryCmd(cmd);
-    throw new Error('KV not configured (missing KV_REST_API_URL or KV_REST_API_TOKEN)');
+    throw new Error('KV not configured (missing KV_REST_API_URL/KV_REST_API_TOKEN or UPSTASH_REDIS_REST_URL/UPSTASH_REDIS_REST_TOKEN)');
   }
   const r = await fetch(url, {
     method: 'POST',

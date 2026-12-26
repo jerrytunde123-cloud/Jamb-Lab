@@ -10,6 +10,8 @@ const logout = require('../api/_handlers/admin/logout.js');
 const stats = require('../api/_handlers/admin/stats.js');
 const pins = require('../api/_handlers/admin/pins.js');
 const router = require('../api/admin/[...route].js');
+const ping = require('../api/ping.js');
+const kv = require('../api/_utils/kv.js');
 
 function createRes() {
   const res = {
@@ -176,5 +178,135 @@ describe('admin auth + merged API', function() {
     const missing = createRes();
     await router({ method: 'GET', url: '/api/admin/nope', headers: {} }, missing);
     expect(missing.statusCode).toBe(404);
+  });
+
+  it('records /api/ping traffic and surfaces it in stats and users', async function() {
+    const session = createRes();
+    await login({ method: 'POST', headers: {}, body: { password: 'test-secret-pw' } }, session);
+    const cookie = cookieFrom(session);
+
+    const before = createRes();
+    await stats({ method: 'GET', headers: { cookie } }, before);
+    const beforeTraffic = before.body.stats.traffic;
+    const beforeToday = beforeTraffic.daily[beforeTraffic.daily.length - 1];
+
+    const p1 = createRes();
+    await ping({ method: 'POST', headers: {}, body: { uid: 'TRAFFIC1' } }, p1);
+    expect(p1.statusCode).toBe(200);
+    expect(p1.body.success).toBe(true);
+    const p2 = createRes();
+    await ping({ method: 'POST', headers: {}, body: { uid: 'TRAFFIC1' } }, p2);
+    expect(p2.statusCode).toBe(200);
+    const p3 = createRes();
+    await ping({ method: 'POST', headers: {}, body: {} }, p3);
+    expect(p3.statusCode).toBe(200);
+
+    const after = createRes();
+    await stats({ method: 'GET', headers: { cookie } }, after);
+    expect(after.body.stats.traffic.totalPings).toBe(beforeTraffic.totalPings + 3);
+    const afterToday = after.body.stats.traffic.daily[after.body.stats.traffic.daily.length - 1];
+    expect(afterToday.pings).toBe(beforeToday.pings + 3);
+    expect(afterToday.unique).toBe(beforeToday.unique + 2); // TRAFFIC1 + anon
+    expect(after.body.stats.users.total).toBeGreaterThanOrEqual(1);
+    expect(after.body.stats.users.activeToday).toBeGreaterThanOrEqual(1);
+
+    const usersRes = createRes();
+    await router({ method: 'GET', url: '/api/admin/users?limit=1000', headers: { cookie } }, usersRes);
+    expect(usersRes.statusCode).toBe(200);
+    const tracked = usersRes.body.users.filter(function(u) { return u.uid === 'TRAFFIC1'; })[0];
+    expect(tracked).toBeTruthy();
+    expect(tracked.pings).toBe(2);
+    expect(tracked.firstSeen).toBeGreaterThan(0);
+    expect(tracked.lastSeen).toBeGreaterThanOrEqual(tracked.firstSeen);
+
+    // Limit is clamped to a sane range.
+    const limited = createRes();
+    await router({ method: 'GET', url: '/api/admin/users?limit=0', headers: { cookie } }, limited);
+    expect(limited.statusCode).toBe(200);
+    expect(limited.body.showing).toBe(1);
+
+    const badMethod = createRes();
+    await ping({ method: 'GET', headers: {} }, badMethod);
+    expect(badMethod.statusCode).toBe(405);
+  });
+
+  it('saves tasks/questions and exports them through the catch-all router', async function() {
+    const session = createRes();
+    await login({ method: 'POST', headers: {}, body: { password: 'test-secret-pw' } }, session);
+    const cookie = cookieFrom(session);
+    const headers = { cookie };
+
+    const tasksBody = {
+      tasks: [
+        { key: 'tg', label: 'Telegram', url: 'https://t.me/x', points: 15, type: 'telegram', active: true },
+        { key: 'wa', label: 'WhatsApp', url: 'https://wa.me/x', points: 10, type: 'whatsapp', active: false }
+      ]
+    };
+    const savedTasks = createRes();
+    await router({ method: 'POST', url: '/api/admin/tasks', headers, body: tasksBody }, savedTasks);
+    expect(savedTasks.statusCode).toBe(200);
+    expect(savedTasks.body.count).toBe(2);
+
+    const gotTasks = createRes();
+    await router({ method: 'GET', url: '/api/admin/tasks', headers }, gotTasks);
+    expect(gotTasks.body.tasks).toEqual(tasksBody.tasks);
+
+    const bank = {
+      mathematics: {
+        name: 'Mathematics',
+        icon: 'fa-calculator',
+        questions: [
+          { question: '1 + 1 = ?', options: ['1', '2', '3', '4'], correct: 1 },
+          { question: '2 + 2 = ?', options: ['2', '3', '4', '5'], correct: 2 }
+        ]
+      }
+    };
+    const savedBank = createRes();
+    await router({ method: 'POST', url: '/api/admin/questions', headers, body: { bank } }, savedBank);
+    expect(savedBank.statusCode).toBe(200);
+    expect(savedBank.body.subjects).toBe(1);
+    expect(savedBank.body.questions).toBe(2);
+
+    const gotBank = createRes();
+    await router({ method: 'GET', url: '/api/admin/questions', headers }, gotBank);
+    expect(gotBank.body.bank).toEqual(bank);
+
+    const exportedQuestions = createRes();
+    await router({ method: 'GET', url: '/api/admin/export-questions', headers }, exportedQuestions);
+    expect(exportedQuestions.statusCode).toBe(200);
+    expect(JSON.parse(exportedQuestions.body)).toEqual(bank);
+
+    const exportedPins = createRes();
+    await router({ method: 'GET', url: '/api/admin/export-pins', headers }, exportedPins);
+    expect(exportedPins.statusCode).toBe(200);
+    expect(exportedPins.headers['content-disposition']).toContain('jamb-pins.csv');
+    expect(exportedPins.body.split('\n')[0]).toBe('code,points,used,used_by,used_at,created_at');
+
+    const statsRes = createRes();
+    await router({ method: 'GET', url: '/api/admin/stats', headers }, statsRes);
+    expect(statsRes.body.stats.questions).toEqual({ subjects: 1, total: 2 });
+    expect(statsRes.body.stats.tasks).toEqual({ total: 2, active: 1 });
+  });
+
+  it('reads KV config from either Vercel KV or Upstash env names', async function() {
+    vi.stubEnv('KV_REST_API_URL', '');
+    vi.stubEnv('KV_REST_API_TOKEN', '');
+    vi.stubEnv('UPSTASH_REDIS_REST_URL', 'https://upstash.example.test');
+    vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', 'upstash-token');
+    const fetchSpy = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async function() { return { result: 7 }; }
+    });
+    vi.stubGlobal('fetch', fetchSpy);
+    try {
+      const value = await kv.incr('test:counter');
+      expect(value).toBe(7);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(fetchSpy.mock.calls[0][0]).toBe('https://upstash.example.test');
+      expect(fetchSpy.mock.calls[0][1].headers.Authorization).toBe('Bearer upstash-token');
+      expect(JSON.parse(fetchSpy.mock.calls[0][1].body)).toEqual(['INCR', 'test:counter']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

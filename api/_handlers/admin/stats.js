@@ -19,38 +19,59 @@ module.exports = async function handler(req, res) {
   if (req.method !== 'GET') return res.status(405).json({ success: false });
 
   try {
-    // Traffic
-    const totalPings = parseInt(await kv.getJSON('jamb:traffic:total'), 10) || 0;
+    const dates = [];
+    for (let i = 13; i >= 0; i--) dates.push(dayOffset(i));
 
-    // Last 14 days
-    const daily = [];
-    for (let i = 13; i >= 0; i--) {
-      const dateKey = dayOffset(i);
-      const pings = parseInt(await kv.getJSON('jamb:traffic:' + dateKey), 10) || 0;
-      const unique = parseInt(await kv.scard('jamb:visitors:' + dateKey), 10) || 0;
-      daily.push({ date: dateKey, pings, unique });
-    }
+    // Fetch every KV value concurrently. Reading the 14 days one by one made
+    // the dashboard crawl (28 sequential round-trips) whenever Upstash added
+    // even modest latency.
+    const [totalRaw, dailyRaw, usersRaw, bankRaw, pins, tasksRaw] = await Promise.all([
+      kv.getJSON('jamb:traffic:total'),
+      Promise.all(dates.map(function(dateKey) {
+        return Promise.all([
+          kv.getJSON('jamb:traffic:' + dateKey),
+          kv.scard('jamb:visitors:' + dateKey)
+        ]);
+      })),
+      kv.getJSON('jamb:users'),
+      kv.getJSON('jamb:questions'),
+      pinsStore.listPins(),
+      kv.getJSON('jamb:tasks')
+    ]);
+
+    // Traffic
+    const totalPings = parseInt(totalRaw, 10) || 0;
+    const daily = dates.map(function(date, i) {
+      return {
+        date: date,
+        pings: parseInt(dailyRaw[i][0], 10) || 0,
+        unique: parseInt(dailyRaw[i][1], 10) || 0
+      };
+    });
 
     // Users
-    const users = (await kv.getJSON('jamb:users')) || {};
+    const users = (usersRaw && typeof usersRaw === 'object') ? usersRaw : {};
     const userKeys = Object.keys(users);
-    const today = dayOffset(0);
+    const today = dates[dates.length - 1];
     const todayStart = new Date(today + 'T00:00:00').getTime();
-    const activeToday = userKeys.filter((k) => (users[k].lastSeen || 0) >= todayStart).length;
+    const activeToday = userKeys.filter(function(k) {
+      return users[k] && (users[k].lastSeen || 0) >= todayStart;
+    }).length;
 
     // Questions
-    const bank = (await kv.getJSON('jamb:questions')) || {};
+    const bank = (bankRaw && typeof bankRaw === 'object') ? bankRaw : {};
     const subjectCount = Object.keys(bank).length;
-    const questionCount = Object.values(bank).reduce((sum, s) => sum + ((s.questions && s.questions.length) || 0), 0);
+    const questionCount = Object.values(bank).reduce(function(sum, s) {
+      return sum + ((s && s.questions && s.questions.length) || 0);
+    }, 0);
 
     // Pins (same store as the PINs page and the public redeem endpoint)
-    const pins = await pinsStore.listPins();
-    const pinKeys = Object.keys(pins);
-    const usedPins = pinKeys.filter((k) => pins[k].used).length;
+    const pinKeys = Object.keys(pins || {});
+    const usedPins = pinKeys.filter(function(k) { return pins[k] && pins[k].used; }).length;
     const unusedPins = pinKeys.length - usedPins;
 
     // Tasks
-    const tasks = (await kv.getJSON('jamb:tasks')) || [];
+    const tasks = Array.isArray(tasksRaw) ? tasksRaw : [];
 
     return res.status(200).json({
       success: true,
@@ -74,7 +95,7 @@ module.exports = async function handler(req, res) {
         },
         tasks: {
           total: tasks.length,
-          active: tasks.filter((t) => t.active !== false).length
+          active: tasks.filter(function(t) { return t && t.active !== false; }).length
         }
       }
     });

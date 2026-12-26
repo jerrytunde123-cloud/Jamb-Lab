@@ -32,14 +32,17 @@ const JAMB_APP = (function() {
     if (started) return;
     started = true;
     
+    // Create/read the visitor ID before pinging so the first-ever visit is
+    // counted as that visitor's unique view (not as "anon").
+    const visitorId = referrals.getUserId();
+
     // Anonymous ping for the /admin traffic dashboard (same-origin).
     fetch('/api/ping', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ uid: localStorage.getItem('jamb_uid') || 'anon' })
+      body: JSON.stringify({ uid: visitorId })
     }).catch(function() {});
 
-    referrals.getUserId();
     referrals.handleIncomingReferral();
     referrals.setupReferralUI();
     points.updateUI();

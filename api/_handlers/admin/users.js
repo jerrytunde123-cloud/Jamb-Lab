@@ -19,7 +19,8 @@ module.exports = async function handler(req, res) {
     list.sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0));
 
     const query = req.query || {};
-    const limit = Math.min(parseInt(query.limit, 10) || 200, 1000);
+    const parsedLimit = parseInt(query.limit, 10);
+    const limit = Math.min(Math.max(isNaN(parsedLimit) ? 200 : parsedLimit, 1), 1000);
     const slice = list.slice(0, limit);
 
     return res.status(200).json({

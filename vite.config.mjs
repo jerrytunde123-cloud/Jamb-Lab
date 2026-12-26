@@ -6,19 +6,25 @@ import { defineConfig, loadEnv } from 'vite';
 const require = createRequire(import.meta.url);
 
 // Mirror Vercel's clean admin URLs in the local dev/preview servers:
-// /admin → /admin/index.html, /admin/login → /admin/login.html, etc.
-function adminCleanUrls() {
+// /admin → /admin/index.html, /admin/login → /admin/login.html, etc.,
+// plus the /share fallback page (/share → /share.html).
+function cleanPageUrls() {
   function rewrite(req, res, next) {
     const url = req.url || '/';
     const match = /^\/admin(?:\/([A-Za-z0-9_-]+))?\/?(\?[^#]*)?$/.exec(url);
     if (match && !/\.html?$/.test(match[1] || '')) {
       const page = match[1] && match[1] !== 'index' ? match[1] : 'index';
       req.url = '/admin/' + page + '.html' + (match[2] || '');
+      return next();
+    }
+    const shareMatch = /^\/share\/?(\?[^#]*)?$/.exec(url);
+    if (shareMatch) {
+      req.url = '/share.html' + (shareMatch[1] || '');
     }
     next();
   }
   return {
-    name: 'admin-clean-urls',
+    name: 'clean-page-urls',
     configureServer: function(server) { server.middlewares.use(rewrite); },
     configurePreviewServer: function(server) { server.middlewares.use(rewrite); },
   };
@@ -42,6 +48,7 @@ function readJsonBody(req) {
 function localApiDev() {
   const routes = {
     '/api/ping': 'api/ping.js',
+    '/api/redeem-pin': 'api/redeem-pin.js',
   };
 
   async function handle(req, res, next) {
@@ -116,7 +123,7 @@ export default defineConfig(function({ mode }) {
   return {
     // Keep the historic :8000 so existing bookmarks and docs keep working.
     // (Vite's own default is 5173.)
-    plugins: [adminCleanUrls(), localApiDev()],
+    plugins: [cleanPageUrls(), localApiDev()],
     server: { port: 8000 },
     preview: { port: 8000 },
     test: {

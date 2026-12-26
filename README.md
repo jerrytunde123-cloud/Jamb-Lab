@@ -6,7 +6,7 @@ A browser-based UTME/JAMB practice quiz for Nigerian students.
 - **Timed sessions** — 20 questions, 25 minutes, split equally across selected subjects
 - **Question images** for diagram questions
 - **Points** to start a quiz, earned from channels, daily shares, referrals, and quiz scores
-- **Unlock** by joining the WhatsApp and Telegram channels
+- **Unlock** daily by joining both WhatsApp channels (a Telegram gateway follows the gate); a promoted **Share with Friends on WhatsApp** button sends a JAMB/WAEC mock-exam invite but is optional
 - **Personal bests** stored per subject in `localStorage`
 
 ## Run it
@@ -36,12 +36,21 @@ Set these server-side env vars on Vercel:
 | --- | --- |
 | `ADMIN_PASSWORD` | Required. Password for `/admin` login |
 | `SESSION_SECRET` | Optional (recommended): long random string used to sign the admin session cookie; derived from `ADMIN_PASSWORD` if omitted |
-| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Upstash Redis / Vercel KV (admin data, PINs, weekly ranking) |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Vercel KV / Upstash Redis (admin data, PINs, traffic, weekly ranking). The Upstash names `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` are accepted as fallbacks |
 | `PIN_ADMIN_SECRET` | Optional legacy header secret still accepted by `/api/admin/pins` |
 
-During local `npm run dev`, `/api/ping` and `/api/admin/*` run through a dev
-shim with an in-memory KV store, so you can open `http://<your-ip>:8000/admin`
-and log in with `ADMIN_PASSWORD` (defaults to `admin` locally if unset).
+During local `npm run dev`, `/api/ping`, `/api/redeem-pin` and `/api/admin/*`
+run through a dev shim with an in-memory KV store, so you can open
+`http://<your-ip>:8000/admin` and log in with `ADMIN_PASSWORD` (defaults to
+`admin` locally if unset).
+
+Traffic tracking: `js/main.js` creates the visitor ID first, then POSTs it to
+`/api/ping` once per load. The ping updates `jamb:traffic:total`,
+`jamb:traffic:YYYY-MM-DD`, the daily unique-visitor set and `jamb:users`;
+`/api/admin/stats` reads those same keys concurrently for the dashboard KPIs
+and 14-day chart, and `/admin/users` lists the tracked visitors. If traffic
+stays at zero in production, confirm the KV env vars are set for **Production**
+and that you redeployed after adding them.
 
 ### Nickname + weekly ranking
 
@@ -53,8 +62,8 @@ week ends.
 ### Subject share links
 
 An admin-generated link such as `/?subject=mathematics` pre-selects that
-subject and opens its quiz once the visitor has joined the compulsory
-channels (the usual points cost still applies).
+subject and opens its quiz once the visitor has joined both compulsory
+channels; the usual points cost still applies.
 
 ### Question source
 
@@ -88,7 +97,7 @@ are keyed too and are fetched with the API key.
 Vercel auto-detects Vite: push to GitHub and it runs `npm run build`, publishes
 `dist/` (which includes `public/admin`, `public/css/admin.css`, `public/js/admin`,
 the manifest and service worker), and serves the `api/` serverless functions.
-`vercel.json` adds `cleanUrls` and clean `/admin` rewrites.
+`vercel.json` adds `cleanUrls` and clean `/admin` + `/share` rewrites.
 
 In the Vercel project settings, confirm:
 
@@ -98,9 +107,10 @@ In the Vercel project settings, confirm:
 - Output Directory: `dist`
 
 Set `VITE_UTMELAB_API_KEY`, `ADMIN_PASSWORD`, `KV_REST_API_URL` and
-`KV_REST_API_TOKEN` (and optionally `SESSION_SECRET`) in the project's
-Environment Variables — scoped to **Production** — then trigger a redeploy;
-env changes only take effect on the next deployment.
+`KV_REST_API_TOKEN` (or their `UPSTASH_REDIS_REST_*` aliases, plus optionally
+`SESSION_SECRET`) in the project's Environment Variables — scoped to
+**Production** — then trigger a redeploy; env changes only take effect on the
+next deployment.
 
 ## Layout
 
@@ -113,7 +123,7 @@ Jamb-Lab/
 │   ├── utils.js        # dates, shuffle, toast, DOM helpers
 │   ├── points.js       # balance, spend, start-button, daily top-up
 │   ├── referrals.js    # user id + welcome bonus for ?ref=
-│   ├── unlock.js       # WhatsApp + Telegram unlock
+│   ├── unlock.js       # daily 2-channel gate, promoted WhatsApp share button, Telegram gateway
 │   ├── history.js      # best scores per subject
 │   ├── api.js          # utmelab-api adapter (catalog + questions)
 │   ├── subject-map.js  # subject keys, API slugs, icons
@@ -125,6 +135,7 @@ Jamb-Lab/
 ├── public/admin/       # merged admin panel HTML
 ├── public/js/admin/    # merged admin panel scripts
 ├── public/css/admin.css
+├── public/share.html   # /share fallback page for the WhatsApp share button
 ├── assets/
 │   ├── favicon.svg
 │   └── jamb-crest.png
